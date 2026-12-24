@@ -44,6 +44,7 @@
 #loader .st { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); letter-spacing: 0.08em; min-height: 1.4em; }
 #loader .src { display: inline-block; margin-top: 30px; padding: 8px 0; font-size: 11px; letter-spacing: 0.24em; color: var(--ink-dim); text-decoration: none; }
 #loader .src .zh { margin-right: 10px; letter-spacing: 0.12em; }
+#loader .src.more { margin-top: 0; }
 #loader .src:hover { color: var(--ink); }
 #loader .err { color: #ff7a8a; font-family: var(--mono); font-size: 12px; margin-top: 18px; white-space: pre-wrap; max-width: 80vw; }
 
