@@ -37,9 +37,10 @@ import { createKiteModel, createReflectionProbe } from './vehicle/model.js';
 import { Kite } from './vehicle/kite.js';
 import { CameraRig } from './vehicle/camera.js';
 import { Input } from './core/input.js';
+import { timedFetch, watchDownload, MB } from './core/line.js';
 import { buildHeightmap } from './city/heightmap.js';
 import { createRain } from './atmos/rain.js';
-import { Traffic } from './life/traffic.js';
+import { Traffic, TRAFFIC_FILES } from './life/traffic.js';
 import { SkyTraffic } from './life/skytraffic.js';
 
 const params = new URLSearchParams(location.search);
@@ -96,19 +97,26 @@ async function boot() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   await renderer.init();
-  await progress(0.08, 'LOADING TEXTURES · 載入材質');
+  await progress(0.08, 'LOADING THE CITY · 載入城市');
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 12000);
   camera.layers.enable(LAYER_NOREFL);
   camera.layers.enable(LAYER_KIT);
 
-  const [tex, city, kits, shopKitData, districtData] = await Promise.all([loadTextures(), Promise.resolve(generateCity()), loadFacadeKits(), loadShopKit(), loadDistrict(renderer, { small: isTouch() })]);
+  // the street comes down alone for up to a second, to time the line, and the rest follows
+  const { light, buffer } = await timedFetch('/district/district.glb', { always: isTouch() ? 'light' : loadSettings().quality === 'high' ? 'full' : '' });
+  const total = light ? MB.light : MB.full;
+  const unwatch = watchDownload((mb) => progress(0.08 + 0.62 * Math.min(1, mb / total), `LOADING THE CITY · 載入城市　${Math.min(total, Math.round(mb))} / ${total} MB`));
+  // the cars are built after the city; sent for now, they come from the browser's cache then
+  const later = ['/models/kite.glb', ...TRAFFIC_FILES].map((u) => fetch(u).then((r) => r.arrayBuffer()).catch(() => null));
+  const [tex, city, kits, shopKitData, districtData] = await Promise.all([loadTextures(), Promise.resolve(generateCity()), loadFacadeKits(), loadShopKit(), loadDistrict(renderer, { small: light, glb: buffer }), ...later]);
+  unwatch();
   scene.environment = tex.env;
   scene.environmentIntensity = 0.1;
   scene.environmentRotation.y = 1.2;
 
-  await progress(0.3, 'RAISING THE CITY · 生成城市');
+  await progress(0.72, 'RAISING THE CITY · 生成城市');
   const lightmap = buildLightmap(city);
   // inside Temple Street the light at street level is Blender's; the consumers scale this map by ~2.4 against albedo
   lightmap.district = { ground: districtData.ground, uv: groundUV, inside: insideRegion, scale: EXPO / 2.4 };
@@ -146,7 +154,7 @@ async function boot() {
   const sky2 = new SkyTraffic(city);
   scene.add(sky2.group);
 
-  await progress(0.55, 'TRAFFIC AND WEATHER · 交通與天氣');
+  await progress(0.8, 'TRAFFIC AND WEATHER · 交通與天氣');
   const hemi = new THREE.HemisphereLight(0x3a3060, 0x120a14, 0.35);
   scene.add(hemi);
   const moon = new THREE.DirectionalLight(0x8090c0, 0.25);
@@ -237,7 +245,7 @@ async function boot() {
       if (o.isMesh) o.frustumCulled = false;
       o.visible = true;
     });
-    await progress(0.75, 'COMPILING SHADERS · 編譯著色器');
+    await progress(0.86, 'COMPILING SHADERS · 編譯著色器');
     // compileAsync builds for the current render target, and the scene is never drawn straight to the canvas: it goes
     // into the post pass, the ground mirror and the car's cube probe. Compiled for the canvas, every one of those
     // variants was built synchronously in the first frames instead (a 0.5–3 s freeze on the title screen).

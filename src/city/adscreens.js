@@ -8,7 +8,7 @@ import { U } from '../core/shared.js';
 import { chunkedInstances } from './instancing.js';
 import { hash12 } from '../tsl/util.js';
 
-const HEI = "'Chiron Hei HK Variable', 'PingFang HK', sans-serif";
+const HEI = "'Zenith Hei', 'PingFang HK', sans-serif";
 const SUNG = "'Chiron Sung HK Variable', 'Songti TC', serif";
 const OX = "'Oxanium Variable', sans-serif";
 const MONO = "'JetBrains Mono Variable', monospace";

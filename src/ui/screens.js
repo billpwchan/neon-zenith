@@ -258,7 +258,7 @@ export class Screens {
     g.textAlign = 'center';
     for (const d of districtLabels()) {
       g.fillStyle = 'rgba(232,240,255,0.75)';
-      g.font = `600 ${Math.round(13 + this.view.zoom * 2)}px "Chiron Hei HK Variable", sans-serif`;
+      g.font = `600 ${Math.round(13 + this.view.zoom * 2)}px "Zenith Hei", sans-serif`;
       g.fillText(d.zh, W(d.x), Z(d.z));
       g.fillStyle = 'rgba(190,205,235,0.45)';
       g.font = `500 9px "Oxanium Variable", sans-serif`;

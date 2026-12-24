@@ -123,7 +123,7 @@ npm install
 npm run dev          # http://127.0.0.1:5200
 ```
 
-This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. The first load is about 130 MB of assets on desktop (less on phones), which are cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
+This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. The first load is about 120 MB of assets, or 70 MB on phones and on slow lines (`src/core/line.js` times the first file), and it is cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
 
 ### Browser support
 

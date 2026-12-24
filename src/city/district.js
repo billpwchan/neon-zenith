@@ -21,11 +21,12 @@ export const DISTRICT = D;
 export const EXPO = 2 ** -0.8;
 
 let ktx2 = null;
-export async function loadDistrict(renderer, { small = false } = {}) {
+// `glb` is the street itself, fetched by the caller (core/line.js times the line with it)
+export async function loadDistrict(renderer, { small = false, glb }) {
   ktx2 ??= new KTX2Loader().detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
   const [scene, props, lm, ground] = await Promise.all([
-    gltf.loadAsync('/district/district.glb'),
+    glb.then((b) => gltf.parseAsync(b, '/district/')),
     gltf.loadAsync('/district/props.glb'),
     ktx2.loadAsync(small ? '/district/lightmap_2k.ktx2' : '/district/lightmap.ktx2'),
     ktx2.loadAsync('/district/ground.ktx2'),

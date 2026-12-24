@@ -62,6 +62,7 @@ export const TYPES = MIX.map(([name, weight]) => {
   const v = VEH[name];
   return { name, weight, w: v.size[0] / 2, roof: v.size[1], len: v.size[2], emax: v.emax, paintLum: v.paintLum };
 });
+export const TRAFFIC_FILES = TYPES.map((t) => `/models/traffic/${t.name}.glb`);
 const LOD_NEAR = 75; // metres: inside it a car is drawn at full detail with a clearcoat
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -173,7 +174,7 @@ export class Traffic {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const counts = TYPES.map((_, i) => this.cars.filter((c) => c.type === i).length);
     this.meshes = await Promise.all(TYPES.map(async (type, ti) => {
-      const gltf = await loader.loadAsync(`/models/traffic/${type.name}.glb`);
+      const gltf = await loader.loadAsync(TRAFFIC_FILES[ti]);
       gltf.scene.updateMatrixWorld(true);
       const lods = [];
       for (const [k, near] of [['lod0', true], ['lod1', false]]) {
