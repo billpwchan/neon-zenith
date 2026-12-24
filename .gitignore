@@ -11,6 +11,7 @@ dist/
 !/assets-src/**/
 !/assets-src/*.py
 !/assets-src/*.mjs
+!/assets-src/fonts/*.sh
 !/assets-src/cfg/*.json
 !/assets-src/facade/cfg/*.json
 !/assets-src/kit/cfg/*.json
