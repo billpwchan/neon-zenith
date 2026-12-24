@@ -22,15 +22,27 @@ export const EXPO = 2 ** -0.8;
 
 let ktx2 = null;
 const CUT = __SLIM__ ? '.s' : ''; // the lighter copies (scripts/slim.mjs) only exist in a build
+// The two light maps are HDR and reach the GPU as BC6H, which desktops have and most phones do not. There the loader
+// unpacks them to half floats but still hands them over as compressed textures, and the upload fails: they become
+// ordinary textures here
+function unpacked(t) {
+  if (t.format !== THREE.RGBAFormat) return t;
+  const mips = t.mipmaps.map(({ data, width, height }) => ({ data: new Uint16Array(data.buffer, data.byteOffset, data.byteLength / 2), width, height }));
+  const plain = new THREE.DataTexture(mips[0].data, mips[0].width, mips[0].height, t.format, t.type);
+  plain.mipmaps = mips;
+  plain.needsUpdate = true;
+  return plain;
+}
 // `glb` is the street itself, fetched by the caller (core/line.js times the line with it)
 export async function loadDistrict(renderer, { small = false, glb }) {
   ktx2 ??= new KTX2Loader().detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+  const light = small || !ktx2.workerConfig.bptcSupported; // unpacked, the 4K map would take 170 MB of memory
   const [scene, props, lm, ground] = await Promise.all([
     glb.then((b) => gltf.parseAsync(b, '/district/')),
     gltf.loadAsync(`/district/props${small ? CUT : ''}.glb`),
-    ktx2.loadAsync(small ? '/district/lightmap_2k.ktx2' : '/district/lightmap.ktx2'),
-    ktx2.loadAsync('/district/ground.ktx2'),
+    ktx2.loadAsync(light ? '/district/lightmap_2k.ktx2' : '/district/lightmap.ktx2').then(unpacked),
+    ktx2.loadAsync('/district/ground.ktx2').then(unpacked),
   ]);
   for (const t of [lm, ground]) { t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
   const ids = new Set();
