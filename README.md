@@ -185,6 +185,12 @@ Built over a weekend in October 2026 with [Claude Code](https://claude.com/claud
 
 The starting point was [threejspunk.com](https://www.threejspunk.com/): the first instruction was to study it and build something beyond it.
 
+## Built on it
+
+- [Agent Runner](https://github.com/walm/agent-runner) by walm: every AI agent you run gets its own building in this city, and an autopilot flies you to the one that needs you next.
+
+Made something with the city? [Open an issue](https://github.com/billpwchan/neon-zenith/issues) and I'll add it here.
+
 ## More scenes
 
 The same author's other real-time scenes, each open source and running in the browser.
