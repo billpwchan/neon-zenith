@@ -56,6 +56,7 @@ export class Game {
   }
 
   startFree() {
+    performance.mark('in');
     this.sound.start();
     this.sound.whoosh();
     this.attract.stop();

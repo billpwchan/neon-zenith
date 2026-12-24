@@ -3,6 +3,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { U, loadTex, loadArray } from './core/shared.js';
 import { createPost } from './core/post.js';
 import { Governor } from './core/governor.js';
+import { sorry } from './core/sorry.js';
 import { generateCity, CITY } from './city/layout.js';
 import { buildLightmap } from './city/lightmap.js';
 import { createBuildings } from './city/buildings.js';
@@ -299,6 +300,7 @@ async function boot() {
   renderer.setAnimationLoop(frame);
 
   await progress(1, 'READY');
+  performance.mark('ready');
   ui.querySelector('#loader').classList.add('done');
   if (touch) touchUi.show(true);
   const runParam = params.get('run');
@@ -313,7 +315,7 @@ async function boot() {
 }
 
 boot().catch((e) => {
-  console.error(e);
-  const msg = !navigator.gpu && /WebGL|context/i.test(String(e)) ? 'This browser could not start WebGL or WebGPU.' : String(e.message || e);
+  const msg = sorry(e);
+  loaderSt.textContent = '';
   ui.querySelector('#loader .lw')?.insertAdjacentHTML('beforeend', `<div class="err">${msg}</div>`);
 });

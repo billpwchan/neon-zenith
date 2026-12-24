@@ -1,6 +1,8 @@
 // Frame-time governor. Under vsync every frame reads as the refresh interval however much headroom the GPU has,
 // so the scale steps down on missed frames and, after a run of clean ones, probes back up; a probe that
 // costs frames doubles the wait before the next one.
+import { Rescue } from './rescue.js';
+
 export class Governor {
   constructor(apply, { min = 0.5, max = 1, start = 1 } = {}) {
     this.apply = apply;
@@ -17,6 +19,7 @@ export class Governor {
     this.lastProbe = -1e9;
     this.clock = 0;
     this.locked = false;
+    this.rescue = new Rescue(this);
   }
 
   reset(cooldown = 1.5) {
@@ -26,7 +29,7 @@ export class Governor {
   }
 
   tick(dtMs) {
-    if (this.locked) return;
+    if (this.locked || this.rescue.tick(dtMs)) return;
     this.clock += dtMs / 1000;
     this.times[this.idx] = dtMs;
     this.idx = (this.idx + 1) % this.times.length;
@@ -50,12 +53,15 @@ export class Governor {
     } else if (this.clock - this.lastProbe > 12) {
       this.probeWait = Math.max(2, this.probeWait * 0.9);
     }
-    next = Math.min(this.maxScale, Math.max(this.minScale, next));
-    if (Math.abs(next - this.scale) > 0.01) {
-      const down = next < this.scale;
-      this.scale = next;
-      this.apply(next);
-      this.reset(down ? 1.0 : 1.5);
-    }
+    this.setScale(next);
+  }
+
+  setScale(s) {
+    const next = Math.min(this.maxScale, Math.max(this.minScale, s));
+    if (Math.abs(next - this.scale) <= 0.01) return;
+    const down = next < this.scale;
+    this.scale = next;
+    this.apply(next);
+    this.reset(down ? 1.0 : 1.5);
   }
 }

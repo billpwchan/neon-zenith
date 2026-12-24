@@ -25,7 +25,7 @@ zenith.example.com {
 			resp_headers delete
 		}
 	}
-	@notpage not path / /index.html
+	@notpage not path / /index.html /visit
 	log_skip @notpage
 	header {
 		X-Content-Type-Options nosniff
@@ -39,6 +39,9 @@ zenith.example.com {
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	@named not path /assets/*
 	header @named Cache-Control "no-cache"
+	handle /visit {
+		respond 204
+	}
 	handle /healthz {
 		respond "ok" 200
 	}
