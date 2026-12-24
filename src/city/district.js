@@ -21,13 +21,14 @@ export const DISTRICT = D;
 export const EXPO = 2 ** -0.8;
 
 let ktx2 = null;
+const CUT = __SLIM__ ? '.s' : ''; // the lighter copies (scripts/slim.mjs) only exist in a build
 // `glb` is the street itself, fetched by the caller (core/line.js times the line with it)
 export async function loadDistrict(renderer, { small = false, glb }) {
   ktx2 ??= new KTX2Loader().detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
   const [scene, props, lm, ground] = await Promise.all([
     glb.then((b) => gltf.parseAsync(b, '/district/')),
-    gltf.loadAsync('/district/props.glb'),
+    gltf.loadAsync(`/district/props${small ? CUT : ''}.glb`),
     ktx2.loadAsync(small ? '/district/lightmap_2k.ktx2' : '/district/lightmap.ktx2'),
     ktx2.loadAsync('/district/ground.ktx2'),
   ]);
@@ -36,7 +37,7 @@ export async function loadDistrict(renderer, { small = false, glb }) {
   scene.scene.traverse((o) => { if (o.isMesh && o.material.userData.nz_tex) ids.add(o.material.userData.nz_tex); });
   const ph = {};
   await Promise.all([...ids].map(async (id) => {
-    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${small && k !== 'arm' ? '_1k' : ''}.ktx2`)));
+    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${!small ? '' : k === 'arm' ? CUT : '_1k'}.ktx2`)));
     for (const t of [nor, arm]) t.colorSpace = THREE.NoColorSpace;
     for (const t of [diff, nor, arm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
     ph[id] = { diff, nor, arm };

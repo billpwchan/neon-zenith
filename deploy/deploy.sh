@@ -27,6 +27,7 @@ npm run build
 rsync -a public/ dist/
 # the hashed bundles are named by their content, so a fixed mtime lets an unchanged one link too
 find dist/assets -type f -exec touch -t 200001010000 {} +
+node scripts/press.mjs dist
 PREV=$(ssh -i "$KEY" "$HOST" "sudo install -d -o root -g root -m 0755 $R/releases && (readlink -e $R/current || true)")
 # Sent straight into the new release with the previous one as the basis: unchanged files (same content and mtime)
 # become hard links into it and changed ones travel as deltas, so nothing is staged on the host.

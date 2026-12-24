@@ -46,6 +46,8 @@ zenith.example.com {
 		respond "ok" 200
 	}
 	handle {
-		file_server
+		file_server {
+			precompressed br
+		}
 	}
 }

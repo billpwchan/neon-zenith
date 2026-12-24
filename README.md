@@ -123,7 +123,7 @@ npm install
 npm run dev          # http://127.0.0.1:5200
 ```
 
-This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. The first load is about 120 MB of assets, or 70 MB on phones and on slow lines (`src/core/line.js` times the first file), and it is cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
+This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. The first load is about 120 MB of assets, or 52 MB on phones and on slow lines (`src/core/line.js` times the first file), and it is cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
 
 ### Browser support
 
@@ -176,7 +176,7 @@ src/
   ui/        HUD, menus, city map, touch controls
   audio/     synthesised sound and score
 assets-src/  Blender and Node pipelines that turn source models into public/
-scripts/     screenshot and timing harness, sign atlas baker
+scripts/     screenshot and timing harness, sign atlas baker, lighter and compressed copies for the live site
 ```
 
 ## How it was made
