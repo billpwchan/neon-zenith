@@ -42,7 +42,8 @@ export function createGround(city, tex, lightmap) {
   reflRT.texture.generateMipmaps = true;
   reflRT.texture.anisotropy = 16;
   const mirrorCam = new THREE.PerspectiveCamera();
-  const uReflOn = uniform(1);
+  const uReflOn = uniform(0);
+  let shineFrom = 0;
   const uReflTexel = uniform(new THREE.Vector2(1 / 960, 1 / 540));
 
   // wet-surface shading shared by road and pavement
@@ -221,10 +222,13 @@ export function createGround(city, tex, lightmap) {
     mirrorCam,
     uReflOn,
     setReflScale(s) { reflScale = s; },
+    // the mirror's pipelines are compiled: from now on it is drawn, and it comes up over a second and a half
+    shine(late = 0) { shineFrom = performance.now() + late; },
+    get shining() { return shineFrom > 0; },
     // mirror the camera in y = 0; nothing in the scene sits below the plane, so no oblique clip is needed
     updateReflection(renderer, scene, camera) {
-      const on = camera.position.y < 140;
-      uReflOn.value = on ? 1 : 0;
+      const on = camera.position.y < 140 && shineFrom > 0;
+      uReflOn.value = on ? Math.min(1, (performance.now() - shineFrom) / 1500) : 0;
       if (!on) return;
       renderer.getDrawingBufferSize(_size);
       const w = Math.max(2, Math.round(_size.x * reflScale)), h = Math.max(2, Math.round(_size.y * reflScale));

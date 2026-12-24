@@ -237,38 +237,71 @@ async function boot() {
   facadeKit.update(camera.position, true);
   shopKit.list(U.kitCenter.value);
   district.warm();
-  // warm-up: compile every pipeline and upload every buffer now, so nothing hitches the first time it comes into view
-  {
+  // Warm-up: every pipeline is compiled before it is first drawn, so nothing hitches when it comes into view. A target
+  // needs its own set of all of them, and most of the time goes into writing the shaders, on the processor. So on a slow
+  // machine only the picture itself is compiled behind the loader; the road's mirror follows once it is on screen, and
+  // the street shines a few seconds later. The car's reflections always come last.
+  const everything = (run) => {
     const touched = [];
     scene.traverse((o) => {
       if (o.isMesh || o.isGroup) touched.push([o, o.visible, o.frustumCulled]);
       if (o.isMesh) o.frustumCulled = false;
       o.visible = true;
     });
-    await progress(0.86, 'COMPILING SHADERS · 編譯著色器');
-    // compileAsync builds for the current render target, and the scene is never drawn straight to the canvas: it goes
-    // into the post pass, the ground mirror and the car's cube probe. Compiled for the canvas, every one of those
-    // variants was built synchronously in the first frames instead (a 0.5–3 s freeze on the title screen).
-    // The render context is also keyed by call depth, and compileAsync always looks its context up at depth 0. The
-    // scene pass draws at depth 2: the output quad renders FXAA's render-to-texture, which renders the scene pass.
-    // Measured with renderer._renderContexts; if the post chain changes, so does this number.
-    const prevTarget = renderer.getRenderTarget();
-    const contexts = renderer._renderContexts, getContext = contexts.get;
-    const jobs = [];
-    for (const [target, cam, depth] of [[post.scenePass.renderTarget, camera, 2], [ground.reflRT, ground.mirrorCam, 0], [probe.rt, probe.cam.children[0], 0]]) {
-      renderer.setRenderTarget(target);
-      contexts.get = (rt, mrt) => getContext.call(contexts, rt, mrt, depth);
-      jobs.push(renderer.compileAsync(scene, cam));
-      contexts.get = getContext;
-    }
-    renderer.setRenderTarget(prevTarget);
-    await Promise.all(jobs);
-    await progress(0.95, 'IGNITION · 點火');
-    ground.updateReflection(renderer, scene, camera, true);
-    post.render();
+    const result = run();
     for (const [o, v, f] of touched) { o.visible = v; o.frustumCulled = f; }
-    district.update(camera);
-  }
+    return result;
+  };
+  // compileAsync builds for the current render target, and the scene is never drawn straight to the canvas: it goes
+  // into the post pass, the ground mirror and the car's cube probe. Compiled for the canvas, every one of those
+  // variants was built synchronously in the first frames instead (a 0.5–3 s freeze on the title screen).
+  // The render context is also keyed by call depth, and compileAsync always looks its context up at depth 0. The
+  // scene pass draws at depth 2: the output quad renders FXAA's render-to-texture, which renders the scene pass.
+  // Measured with renderer._renderContexts; if the post chain changes, so does this number.
+  // compileAsync also waits for each pipeline before it starts the next, which leaves the driver's threads idle, so
+  // the meshes are dealt out to many calls that run side by side.
+  const LANES = 64;
+  const compile = (target, cam, depth, lanes) => everything(() => {
+    const prevTarget = renderer.getRenderTarget(), contexts = renderer._renderContexts, getContext = contexts.get;
+    const hands = Array.from({ length: lanes }, () => new THREE.Group());
+    const laneOf = new Map(); // meshes that share a material share its shaders: in one call the second finds them made
+    scene.traverse((o) => {
+      if (!o.material) return;
+      const m = [].concat(o.material)[0];
+      if (!laneOf.has(m)) laneOf.set(m, laneOf.size % lanes);
+      hands[laneOf.get(m)].children.push(o);
+    });
+    renderer.setRenderTarget(target);
+    contexts.get = (rt, mrt) => getContext.call(contexts, rt, mrt, depth);
+    try { return Promise.all(hands.map((h) => renderer.compileAsync(h, cam, scene))); } finally { contexts.get = getContext; renderer.setRenderTarget(prevTarget); }
+  });
+  // clouds, rain, sky traffic and the race rings are see-through sheets seen from both sides. three draws those twice,
+  // back then front, in a way compileAsync does not prepare. They are flat or only add light, so once looks the same
+  scene.traverse((o) => { for (const m of [].concat(o.material ?? [])) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; });
+  await progress(0.86, 'COMPILING SHADERS · 編譯著色器');
+  // the pass gives its depth texture this type when it first draws. Compiled before that, all 286 pipelines were for
+  // another depth format and none was used: the first frame built them again, in one go, on the spot
+  if (renderer.reversedDepthBuffer) post.scenePass.renderTarget.depthTexture.type = THREE.FloatType;
+  const began = performance.now();
+  await compile(post.scenePass.renderTarget, camera, 2, LANES);
+  const mirror = () => compile(ground.reflRT, ground.mirrorCam, 0, LANES);
+  if (performance.now() - began < 3000) { await mirror(); ground.shine(-1500); }
+  await progress(0.95, 'IGNITION · 點火');
+  everything(() => { ground.updateReflection(renderer, scene, camera); post.render(); });
+  district.update(camera);
+  let probed = false, warming = true;
+  const warmRest = async () => {
+    try {
+      if (!ground.shining) { await mirror(); ground.shine(); }
+      await compile(probe.rt, probe.cam.children[0], 0, LANES);
+      probe.update(renderer, scene, kite.model.position, [kite.model, rain.group], 6);
+      probed = true;
+    } finally {
+      warming = false;
+      gov.reset();
+      performance.mark('warm');
+    }
+  };
 
   window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -281,7 +314,7 @@ async function boot() {
   const t0 = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
-    gov.tick(now - last);
+    if (!warming) gov.tick(now - last); // frames that share the processor with the compiler say nothing about the GPU
     last = now;
     // the traffic moves to where this frame draws it before the car is moved and pushed out of it, or every
     // collision would be against where the traffic was a frame ago
@@ -300,11 +333,10 @@ async function boot() {
     district.update(camera);
     cullChunks(scene, camera.position);
     clouds.update(camera);
-    probe.update(renderer, scene, kite.model.position, [kite.model, rain.group], 2);
+    if (probed) probe.update(renderer, scene, kite.model.position, [kite.model, rain.group], 2);
     ground.updateReflection(renderer, scene, camera);
     post.render();
   }
-  probe.update(renderer, scene, kite.model.position, [kite.model, rain.group], 6);
   renderer.setAnimationLoop(frame);
 
   await progress(1, 'READY');
@@ -317,6 +349,7 @@ async function boot() {
   else if (params.has('play')) game.startFree();
   else game.title();
   if (params.has('bot')) game.bot = new Bot();
+  warmRest();
   if (touch) game.touchUi = touchUi;
 
   window.__nz = { renderer, scene, camera, post, gov, city, lightmap, fly, U, ground, facadeKit, shopKit, district, kite, rig, input, traffic, game, runs, shards, sound, hud, screens, ready: true, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl' };
