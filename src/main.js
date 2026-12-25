@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { U, loadTex, loadArray } from './core/shared.js';
+import { U, loadTex, loadArray, fullPictures } from './core/shared.js';
 import { createPost } from './core/post.js';
 import { Governor } from './core/governor.js';
 import { sorry } from './core/sorry.js';
@@ -37,7 +37,7 @@ import { createKiteModel, createReflectionProbe } from './vehicle/model.js';
 import { Kite } from './vehicle/kite.js';
 import { CameraRig } from './vehicle/camera.js';
 import { Input } from './core/input.js';
-import { timedFetch, watchDownload, MB } from './core/line.js';
+import { quickLine, remember, watchDownload, PHONE, MB } from './core/line.js';
 import { buildHeightmap } from './city/heightmap.js';
 import { createRain } from './atmos/rain.js';
 import { Traffic, TRAFFIC_FILES } from './life/traffic.js';
@@ -63,6 +63,7 @@ function progress(f, text) {
 }
 
 async function loadTextures() {
+  const night = new HDRLoader().loadAsync('/tex/env_night.hdr');
   const [roadAlbedo, roadNormal, roadRao, walkAlbedo, walkNormal, walkRao, concreteAlbedo, shutterAlbedo, signs, facAlbedo, facMask, facNormal, shopAlbedo, shopMask] = await Promise.all([
     loadTex('/tex/road_albedo.webp', { srgb: true }),
     loadTex('/tex/road_normal.webp'),
@@ -79,7 +80,7 @@ async function loadTextures() {
     loadTex('/tex/shop_albedo.webp', { srgb: true }),
     loadTex('/tex/shop_mask.webp'),
   ]);
-  const env = await new HDRLoader().loadAsync('/tex/env_night.hdr');
+  const env = await night;
   env.mapping = THREE.EquirectangularReflectionMapping;
   // the panorama's lamps peak at ~20000 against a p99.9 of ~47; a smooth pane mirrors such a texel as a white flare,
   // so they are capped (half floats of positive values order like their bits)
@@ -137,13 +138,12 @@ async function boot() {
   camera.layers.enable(LAYER_NOREFL);
   camera.layers.enable(LAYER_KIT);
 
-  // the street comes down alone for up to a second, to time the line, and the rest follows
-  const { fast, buffer } = await timedFetch('/district/district.glb');
-  const total = MB;
+  let total = MB.light;
+  quickLine.then((quick) => { if (quick) total = MB.full; });
   const unwatch = watchDownload((mb) => progress(0.08 + 0.62 * Math.min(1, mb / total), `LOADING THE CITY · 載入城市　${Math.min(total, Math.round(mb))} / ${total} MB`));
   // the cars are built after the city; sent for now, they come from the browser's cache then
   const later = ['/models/kite.glb', ...TRAFFIC_FILES].map((u) => fetch(u).then((r) => r.arrayBuffer()).catch(() => null));
-  const [tex, kits, shopKitData, districtData] = await Promise.all([loadTextures(), loadFacadeKits(), loadShopKit(), loadDistrict(renderer, { glb: buffer }), ...later]);
+  const [tex, kits, shopKitData, districtData] = await Promise.all([loadTextures(), loadFacadeKits(), loadShopKit(), loadDistrict(renderer), ...later]);
   unwatch();
   performance.mark('down');
   scene.environment = tex.env;
@@ -375,7 +375,13 @@ async function boot() {
   else if (chosen) chosen();
   else game.title();
   if (params.has('bot')) game.bot = new Bot();
-  warmRest().then(() => { if (settings.quality === 'high' || (fast && !touch && settings.quality === 'auto' && gov.scale > 0.95)) sharpen(districtData); });
+  warmRest().then(async () => {
+    if (PHONE || settings.quality === 'low') return;
+    await fullPictures();
+    const quick = await quickLine;
+    await sharpen(districtData, settings.quality === 'high' || (quick === 'fast' && settings.quality === 'auto' && gov.scale > 0.95));
+    if (!quick) remember('full'); // all of it is in the browser's cache now, so the next visit starts there
+  });
   if (touch) game.touchUi = touchUi;
 
   window.__nz = { renderer, scene, camera, post, gov, city, lightmap, fly, U, ground, facadeKit, shopKit, district, kite, rig, input, traffic, game, runs, shards, sound, hud, screens, ready: true, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl' };

@@ -2,7 +2,8 @@
 // maps of the street and its props at half size. Colour maps stay whole, they are small already. A .ktx2 holds its own
 // half-size version (its second mip level), so nothing is encoded again: the largest level is cut off the end of the
 // file and the header says so. The .webp pictures go to the graphics card unpacked, 90 MB for the signs alone, and a phone
-// ends a page that asks for too much: for phones there is a half-size copy of each.
+// ends a page that asks for too much: there is a half-size copy of each. Not of the masks: they number the windows, and the
+// mean of two numbers is a third window.
 import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -78,7 +79,7 @@ export function slim() {
       };
       await put('district/props.glb', slimGlb);
       for (const f of readdirSync('public/district/ph')) if (/^[^.].*_(arm|nor_1k)\.ktx2$/.test(f)) await put(`district/ph/${f}`, slimKtx);
-      await Promise.all(readdirSync('public/tex').filter((f) => /^[^.].*\.webp$/.test(f)).map((f) => put(`tex/${f}`, (b) => halve(b, /albedo|signs/.test(f)))));
+      await Promise.all(readdirSync('public/tex').filter((f) => /^[^.].*\.webp$/.test(f) && !f.includes('_mask')).map((f) => put(`tex/${f}`, (b) => halve(b, /albedo|signs/.test(f)))));
     },
   };
 }

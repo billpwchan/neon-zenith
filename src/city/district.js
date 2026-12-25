@@ -12,7 +12,8 @@ import {
   normalize, cameraPosition, min, Fn, lights, normalView, positionViewDirection, positionView, normalGeometry,
   transformNormalToView, negateOnBackSide,
 } from 'three/tsl';
-import { noiseTex, handOver, LIGHT } from '../core/shared.js';
+import { noiseTex, handOver } from '../core/shared.js';
+import { quickLine, PHONE } from '../core/line.js';
 import { own, ownMap } from '../core/look.js';
 import { iPR, instancePosition, rotY } from './instancing.js';
 import { hash12 } from '../tsl/util.js';
@@ -39,14 +40,14 @@ function unpacked(t) {
 const lightMap = (t) => { handOver(t); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; };
 const tiled = (t, k) => { handOver(t); if (k !== 'diff') t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 
-// The full surfaces, one at a time behind the running city: each takes the lighter map's place wherever that
+// The larger surfaces, one at a time behind the running city (`best`: the 4K ones, for a fast line and a good card): each takes the lighter map's place wherever that
 // is read. Same format, so no shader is built again. The 4K light map only where the chip takes it compressed (unpacked it
 // would fill 170 MB).
 let lmNode = null; // what samples the light map
-export async function sharpen({ lm, ph }) {
+export async function sharpen({ lm, ph }, best) {
   const jobs = [];
-  if (ktx2.workerConfig.bptcSupported) jobs.push([lm, '/district/lightmap.ktx2', lightMap, (t) => { lmNode.value = t; }]);
-  for (const [id, set] of Object.entries(ph)) for (const k of ['nor', 'diff', 'arm']) jobs.push([set[k], `/district/ph/${id}_${k}.ktx2`, (t) => tiled(t, k), (t) => { set[k] = t; }]);
+  if (best && ktx2.workerConfig.bptcSupported) jobs.push([lm, '/district/lightmap.ktx2', lightMap, (t) => { lmNode.value = t; }]);
+  for (const [id, set] of Object.entries(ph)) for (const k of best ? ['nor', 'diff', 'arm'] : ['nor']) if (best || !(set[k].mipmaps[0]?.width >= 1024)) jobs.push([set[k], `/district/ph/${id}_${k}${best ? '' : '_1k'}.ktx2`, (t) => tiled(t, k), (t) => { set[k] = t; }]);
   for (const [old, url, dress, put] of jobs) {
     const t = dress(await ktx2.loadAsync(url));
     if (t.format !== old.format) { t.dispose(); continue; }
@@ -56,13 +57,12 @@ export async function sharpen({ lm, ph }) {
   }
   performance.mark('sharp');
 }
-// `glb` is the street itself, fetched by the caller (core/line.js times the line with it)
-export async function loadDistrict(renderer, { glb }) {
+export async function loadDistrict(renderer) {
   // each of the loader's workers grows to 70 MB and keeps it: a phone gets two in place of four, and none once all is here
-  ktx2 ??= new KTX2Loader().setWorkerLimit(LIGHT ? 2 : 4).detectSupport(renderer);
+  ktx2 ??= new KTX2Loader().setWorkerLimit(PHONE ? 2 : 4).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
   const [scene, props, lm, ground] = await Promise.all([
-    glb.then((b) => gltf.parseAsync(b, '/district/')),
+    gltf.loadAsync('/district/district.glb'),
     gltf.loadAsync(`/district/props${CUT}.glb`),
     ktx2.loadAsync('/district/lightmap_2k.ktx2').then(unpacked),
     ktx2.loadAsync('/district/ground.ktx2').then(unpacked),
@@ -70,13 +70,13 @@ export async function loadDistrict(renderer, { glb }) {
   for (const t of [lm, ground]) lightMap(t);
   const ids = new Set();
   scene.scene.traverse((o) => { if (o.isMesh && o.material.userData.nz_tex) ids.add(o.material.userData.nz_tex); });
-  const ph = {};
+  const ph = {}, relief = (await quickLine) ? '' : CUT;
   await Promise.all([...ids].map(async (id) => {
-    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${k === 'arm' ? CUT : k === 'nor' && LIGHT ? '_1k.s' : '_1k'}.ktx2`).then((t) => tiled(t, k))));
+    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${k === 'arm' ? CUT : k === 'nor' ? '_1k' + relief : '_1k'}.ktx2`).then((t) => tiled(t, k))));
     ph[id] = { diff, nor, arm };
   }));
   props.scene.traverse((o) => { for (const t of Object.values(o.material ?? {})) if (t?.isCompressedTexture) handOver(t); });
-  if (LIGHT) ktx2.dispose();
+  if (PHONE) ktx2.dispose();
   return { scene: scene.scene, props: props.scene, lm, ground, ph };
 }
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Chiron Hei HK cut to the Chinese characters the interface and the ad screens use: 4.6 MB → about 0.2 MB.
+# Chiron Hei HK and Chiron Sung HK cut to the Chinese characters the interface and the ad screens use: 4.6 MB → about
+# 0.2 MB each.
 # Run it again after adding Chinese text; a character it missed shows in the system's face (ui.css).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -11,4 +12,5 @@ print(''.join(sorted(used)))
 PY
 uvx --from 'fonttools[woff]' pyftsubset node_modules/@fontsource-variable/chiron-hei-hk/files/chiron-hei-hk-chinese-traditional-wght-normal.woff2 \
   --text-file=/tmp/zenith-chars.txt --flavor=woff2 --layout-features='*' --output-file=public/fonts/zenith-hei.woff2
+uvx --from 'fonttools[woff]' python assets-src/fonts/sung.py /tmp/zenith-chars.txt
 ls -l public/fonts

@@ -1,6 +1,6 @@
 @import '@fontsource-variable/oxanium';
 @import '@fontsource-variable/jetbrains-mono';
-@import '@fontsource-variable/chiron-sung-hk';
+@import './sung.css';
 
 /* Chiron Hei HK in two pieces: its Latin, and the Chinese characters used here, cut from the 4.6 MB face by
    assets-src/fonts/subset.sh. The full face is not named as a fallback: the browser fetches it while the small one
@@ -34,7 +34,7 @@
   --display: 'Oxanium Variable', 'Zenith Hei', system-ui, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   --zh: 'Zenith Hei', 'PingFang HK', 'Noto Sans TC', sans-serif;
-  --zh-serif: 'Chiron Sung HK Variable', 'Songti TC', serif;
+  --zh-serif: 'Zenith Sung', 'Songti TC', serif;
   --glow: 0 0 6px rgba(59, 232, 255, 0.55), 0 0 18px rgba(59, 232, 255, 0.25);
   --gutter: clamp(14px, 2.2vw, 34px);
 }

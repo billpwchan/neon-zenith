@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform, texture } from 'three/tsl';
 import { CITY } from '../city/layout.js';
+import { quickLine, PHONE } from './line.js';
 
 // global uniforms every system reads; written once per frame from main
 export const U = {
@@ -78,10 +79,15 @@ export const noiseTex = makeNoiseTexture(256);
 export const noise = (uvNode) => texture(noiseTex, uvNode);
 
 const loader = new THREE.TextureLoader();
-// A phone shows a third of the pixels and has a fraction of the memory: at full size the city asked for 1.5 GB, and the
-// system ended the page while it was loading. Its pictures are the half-size copies (scripts/slim.mjs)
-export const LIGHT = __SLIM__ && matchMedia('(pointer: coarse)').matches;
-const lighter = (url) => (LIGHT ? url.replace(/\.webp$/, '.s.webp') : url);
+// Half-size copies of the pictures (scripts/slim.mjs) for a slow line and for phones (core/line.js)
+const LIGHTER = /(?<!_mask)\.webp$/;
+const pick = async (url) => (LIGHTER.test(url) && !(await quickLine) ? url.replace(LIGHTER, '.s.webp') : url);
+const upgrades = [];
+export async function fullPictures() {
+  for (const go of upgrades.splice(0)) { await go().catch(() => {}); await new Promise((r) => setTimeout(r, 200)); }
+}
+// the same texture object with more pixels: three makes a new one on the card when the old one is gone
+function enlarge(t, image) { t.dispose(); t.image = image; t.needsUpdate = true; }
 // what the graphics card has taken need not stay in the page as well: 200 MB of it
 const NONE = new Uint8Array(0);
 export function handOver(t) {
@@ -94,7 +100,7 @@ export function handOver(t) {
 }
 // half size for pictures that travel inside a model
 export async function lighten(root) {
-  if (!LIGHT) return;
+  if (!PHONE) return;
   const maps = new Set();
   root.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const t of Object.values(m)) if (t?.isTexture && t.image instanceof ImageBitmap) maps.add(t); });
   const done = new Map(); // several textures may share a picture
@@ -107,28 +113,39 @@ export async function lighten(root) {
 }
 
 export function loadTex(url, { srgb = false, repeat = true, aniso = 8 } = {}) {
-  return new Promise((resolve, reject) => {
-    loader.load(lighter(url), (t) => {
+  return new Promise(async (resolve, reject) => {
+    const file = await pick(url);
+    loader.load(file, (t) => {
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = aniso;
+      if (file !== url && !PHONE) upgrades.push(async () => {
+        const full = await createImageBitmap(await (await fetch(url)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        t.flipY = false; // the picture itself is turned: WebGL cannot turn one that is already unpacked
+        t.onUpdate = () => { t.onUpdate = null; full.close(); };
+        enlarge(t, full);
+      });
       resolve(t);
     }, undefined, reject);
   });
 }
 
 // a vertical strip of square layers -> texture array (RGB data only; see assets-src/facades.mjs)
-export async function loadArray(url, size, { srgb = false, aniso = 8 } = {}) {
-  if (LIGHT) size /= 2;
-  const blob = await (await fetch(lighter(url))).blob();
+async function layersOf(url, size) {
+  const blob = await (await fetch(url)).blob();
   const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const cv = new OffscreenCanvas(bmp.width, bmp.height);
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bmp, 0, 0);
   const data = new Uint8Array(ctx.getImageData(0, 0, bmp.width, bmp.height).data.buffer);
-  const layers = Math.round(bmp.height / size);
+  const depth = Math.round(bmp.height / size);
   bmp.close();
-  const t = new THREE.DataArrayTexture(data, size, size, layers);
+  return { data, width: size, height: size, depth };
+}
+export async function loadArray(url, size, { srgb = false, aniso = 8 } = {}) {
+  const file = await pick(url), { data, width, depth } = await layersOf(file, file === url ? size : size / 2);
+  const t = new THREE.DataArrayTexture(data, width, width, depth);
+  if (file !== url && !PHONE) upgrades.push(async () => { const full = await layersOf(url, size); handOver(t); enlarge(t, full); });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
