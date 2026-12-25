@@ -114,6 +114,12 @@ A frame-time governor (`core/governor.js`) scales the scene pass when frames are
 
 That is a locked 60 fps (vsync) with the resolution scale at 1.00 throughout. Most geometry is instanced in 300–400 m chunks and culled per chunk.
 
+### Opening
+
+The menu answers at once, over a short film of the street, and whatever is chosen early starts by itself when the city is ready. The street is lit with lighter maps first; the full ones replace them behind the running game.
+
+What kept people waiting on Windows was the shader compiler. A number written into a TSL material becomes text in the shader, so every sign with its own colour had a shader of its own: 334 of them, of which 78 were different. Surfaces of one structure now share a material, and each mesh hands over its colour and pictures as it is drawn (`core/look.js`). The mirror and the reflection probe also had their own depth format, which built the whole scene again from the same code. Together that takes 557 pipelines down to 96. `scripts/compile-times.mjs` times every pipeline and counts the ones that differ only in their numbers; `KINDS=1` lists them.
+
 ## Run it locally
 
 ```bash
@@ -123,7 +129,7 @@ npm install
 npm run dev          # http://127.0.0.1:5200
 ```
 
-This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. The first load is about 120 MB of assets, or 52 MB on phones and on slow lines (`src/core/line.js` times the first file), and it is cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
+This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. About 50 MB comes down before the game starts; on a fast line the full-resolution maps follow in the background. It is all cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
 
 ### Browser support
 
