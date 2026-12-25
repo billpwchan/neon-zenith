@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, positionGeometry, normalGeometry, vec3, cos, sin, Fn, transformNormalToView } from 'three/tsl';
 
-const rotY = (v, a) => {
+export const rotY = (v, a) => {
   const c = cos(a), s = sin(a);
   return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
 };

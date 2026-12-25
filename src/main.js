@@ -11,7 +11,7 @@ import FAC from './city/facades.json';
 import { createGround, LAYER_NOREFL, LAYER_KIT } from './city/ground.js';
 import { loadFacadeKits, createFacadeKit } from './city/facadekit.js';
 import { loadShopKit, createShopKit } from './city/shopkit.js';
-import { loadDistrict, createDistrict, groundUV, insideRegion, EXPO } from './city/district.js';
+import { loadDistrict, createDistrict, sharpen, groundUV, insideRegion, EXPO } from './city/district.js';
 import { createSky } from './atmos/sky.js';
 import { createClouds } from './atmos/clouds.js';
 import { installFog } from './atmos/fog.js';
@@ -54,9 +54,11 @@ const ui = document.getElementById('ui');
 // #fade and #loader are static markup in index.html, so the loader paints before this bundle arrives
 ui.querySelector('#loader').classList.remove('boot');
 const loaderBar = ui.querySelector('#loader .bar i'), loaderSt = ui.querySelector('#loader .st');
+let screens = null;
 function progress(f, text) {
   loaderBar.style.width = `${Math.round(f * 100)}%`;
   loaderSt.textContent = text;
+  screens?.progress(f, text);
   return new Promise((r) => requestAnimationFrame(() => r()));
 }
 
@@ -89,6 +91,40 @@ async function loadTextures() {
 }
 
 async function boot() {
+  // pictures come through image elements, which the script in index.html cannot send down the faster line as it does fetch
+  const straight = await window.__straight;
+  if (straight) THREE.DefaultLoadingManager.setURLModifier((u) => (/^(data|blob):/.test(u) ? u : new URL(u, location.href).href.replace(location.origin, straight)));
+  // The menu comes first and works at once, over a film of the city; the city itself comes down behind it. What is
+  // chosen meanwhile is kept and starts by itself.
+  const settings = loadSettings();
+  const sound = new Sound(settings);
+  const city = generateCity();
+  const runs = buildRuns(city);
+  const book = new RunBook(runs);
+  const mapImage = drawCityMap(city);
+  const hud = new Hud(ui, mapImage);
+  const bare = params.has('cam') || params.has('fly'); // a camera for making pictures: no title
+  let game, live = false, chosen = null; // live: the shaders are ready too, not only the city
+  const play = (label, begin) => { if (live) begin(); else { chosen = begin; screens.queue(label); } };
+  screens = new Screens(ui, {
+    settings, runs: book, mapImage,
+    onStart: () => play('出發 FREE RIDE', () => game.startFree()),
+    onResume: () => (live ? game.pauseToggle() : screens.closePause()),
+    onRun: (i) => play(`${runs[i].zh} ${runs[i].en}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
+    onReset: () => game?.reset(),
+    onEndRun: () => game?.endRun(),
+    onWaypoint: (x, z) => game?.setWaypoint(x, z),
+    onUi: () => { sound.start(); sound.ui(); },
+    onSetting: (k) => (game ? applySetting(k) : keepSettings()),
+  });
+  const keepSettings = () => { try { localStorage.setItem('nz.settings', JSON.stringify(settings)); } catch {} };
+  if (!bare) {
+    screens.wait();
+    if (runs[params.get('run')]) screens.act('run', { i: params.get('run') });
+    else if (params.has('play')) screens.act('start');
+    ui.querySelector('#loader').classList.add('done');
+  }
+
   const canvas = document.getElementById('gl');
   const webgpu = !!navigator.gpu && !params.has('webgl');
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: webgpu, forceWebGL: !webgpu });
@@ -105,12 +141,12 @@ async function boot() {
   camera.layers.enable(LAYER_KIT);
 
   // the street comes down alone for up to a second, to time the line, and the rest follows
-  const { light, buffer } = await timedFetch('/district/district.glb', { always: isTouch() ? 'light' : loadSettings().quality === 'high' ? 'full' : '' });
-  const total = light ? MB.light : MB.full;
+  const { fast, buffer } = await timedFetch('/district/district.glb');
+  const total = MB;
   const unwatch = watchDownload((mb) => progress(0.08 + 0.62 * Math.min(1, mb / total), `LOADING THE CITY · 載入城市　${Math.min(total, Math.round(mb))} / ${total} MB`));
   // the cars are built after the city; sent for now, they come from the browser's cache then
   const later = ['/models/kite.glb', ...TRAFFIC_FILES].map((u) => fetch(u).then((r) => r.arrayBuffer()).catch(() => null));
-  const [tex, city, kits, shopKitData, districtData] = await Promise.all([loadTextures(), Promise.resolve(generateCity()), loadFacadeKits(), loadShopKit(), loadDistrict(renderer, { small: light, glb: buffer }), ...later]);
+  const [tex, kits, shopKitData, districtData] = await Promise.all([loadTextures(), loadFacadeKits(), loadShopKit(), loadDistrict(renderer, { glb: buffer }), ...later]);
   unwatch();
   scene.environment = tex.env;
   scene.environmentIntensity = 0.1;
@@ -174,36 +210,18 @@ async function boot() {
   const rig = new CameraRig(camera, kite, city);
   const input = new Input();
 
-  const runs = buildRuns(city);
   const shards = buildShards(city);
   const visuals = new RunVisuals();
   scene.add(visuals.group);
-  const settings = loadSettings();
-  const sound = new Sound(settings);
   const lightning = new Lightning((d) => sound.thunder(d));
-  const mapImage = drawCityMap(city);
-  const book = new RunBook(runs);
   const touch = isTouch();
   if (touch) ui.classList.add('touch');
-  const hud = new Hud(ui, mapImage);
   hud.onPrompt = () => input.queue.push('confirm');
-  let game;
-  const screens = new Screens(ui, {
-    settings, runs: book, mapImage,
-    onStart: () => game.startFree(),
-    onResume: () => game.pauseToggle(),
-    onRun: (i) => game.startRun(i),
-    onReset: () => game.reset(),
-    onEndRun: () => game.endRun(),
-    onWaypoint: (x, z) => game.setWaypoint(x, z),
-    onUi: () => { sound.start(); sound.ui(); },
-    onSetting: (k) => applySetting(k),
-  });
   const touchUi = createTouch(ui, input);
   const fade = ui.querySelector('#fade');
   const attract = new Attract(camera, kite, city, fade);
   function applySetting(k) {
-    try { localStorage.setItem('nz.settings', JSON.stringify(settings)); } catch {}
+    keepSettings();
     if (k === 'quality' || k === 'all') {
       const q = settings.quality;
       gov.locked = q !== 'auto';
@@ -281,7 +299,12 @@ async function boot() {
   await progress(0.86, 'COMPILING SHADERS · 編譯著色器');
   // the pass gives its depth texture this type when it first draws. Compiled before that, all 286 pipelines were for
   // another depth format and none was used: the first frame built them again, in one go, on the spot
-  if (renderer.reversedDepthBuffer) post.scenePass.renderTarget.depthTexture.type = THREE.FloatType;
+  // The mirror and the probe get the same type: a pipeline is made for one depth format, and with their own (24 bits) each
+  // of them had the whole street built a second and a third time from the same code
+  if (renderer.reversedDepthBuffer) {
+    post.scenePass.renderTarget.depthTexture.type = THREE.FloatType;
+    for (const rt of [ground.reflRT, probe.rt]) rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.FloatType);
+  }
   const began = performance.now();
   await compile(post.scenePass.renderTarget, camera, 2, LANES);
   const mirror = () => compile(ground.reflRT, ground.mirrorCam, 0, LANES);
@@ -342,14 +365,18 @@ async function boot() {
   await progress(1, 'READY');
   performance.mark('ready');
   ui.querySelector('#loader').classList.add('done');
+  const film = ui.querySelector('#film');
+  film.classList.add('done');
+  setTimeout(() => film.remove(), 1300);
+  live = true;
+  screens.arrived();
+  input.queue.length = 0;
   if (touch) touchUi.show(true);
-  const runParam = params.get('run');
   if (fly.enabled) hud.show(false);
-  else if (runParam !== null) { game.startFree(); game.startRun(+runParam); }
-  else if (params.has('play')) game.startFree();
+  else if (chosen) chosen();
   else game.title();
   if (params.has('bot')) game.bot = new Bot();
-  warmRest();
+  warmRest().then(() => { if (settings.quality === 'high' || (fast && !touch && settings.quality === 'auto' && gov.scale > 0.95)) sharpen(districtData); });
   if (touch) game.touchUi = touchUi;
 
   window.__nz = { renderer, scene, camera, post, gov, city, lightmap, fly, U, ground, facadeKit, shopKit, district, kite, rig, input, traffic, game, runs, shards, sound, hud, screens, ready: true, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl' };
@@ -359,4 +386,5 @@ boot().catch((e) => {
   const msg = sorry(e);
   loaderSt.textContent = '';
   ui.querySelector('#loader .lw')?.insertAdjacentHTML('beforeend', `<div class="err">${msg}</div>`);
+  screens?.failed(msg);
 });

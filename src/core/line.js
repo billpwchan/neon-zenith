@@ -1,12 +1,7 @@
-// The first visit is about 120 MB of city, and on an ordinary home line that is the best part of a minute. So the
-// first file down is also a stopwatch: a slow line gets the street's lighter surfaces, the set phones already use
-// (about 52 MB), and a fast one loses nothing.
-const FAST = 60e6 / 8; // bytes a second: above this the full set is down in about fifteen seconds
-export const MB = { full: 115, light: 49 };
-
-const KEY = 'nz.line';
-const recall = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-const keep = (v) => { try { localStorage.setItem(KEY, v); } catch { /* private window: it is timed again next visit */ } };
+// Everyone opens on the street's lighter surfaces (about 49 MB). The first file down is also a stopwatch: where the
+// line is fast, the full surfaces (another 66 MB) follow once the visitor is in (sharpen() in city/district.js).
+const FAST = 40e6 / 8; // bytes a second
+export const MB = 49;
 
 // The street travels compressed (scripts/press.mjs) and the reader sees it unpacked: how many bytes came down the line
 // for each one read. A .glb gives its full length in bytes 8 to 11
@@ -16,8 +11,8 @@ function travelled(res, head) {
   return sent ? Math.min(1, sent / full) : 0.3;
 }
 
-// → { light, buffer }: the verdict comes after about a second, while the rest of the file is still on its way
-export async function timedFetch(url, { always = '' } = {}) {
+// → { fast, buffer }: the verdict comes after about a second, while the rest of the file is still on its way
+export async function timedFetch(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url} ${res.status}`);
   let verdict;
@@ -41,14 +36,7 @@ export async function timedFetch(url, { always = '' } = {}) {
     return new Blob(parts).arrayBuffer();
   })();
   buffer.catch(() => verdict(0));
-  const speed = await rate;
-  if (always) return { light: always === 'light', buffer };
-  // a file already in the browser's cache says nothing about the line: keep to the set that is cached beside it
-  const cached = performance.getEntriesByName(new URL(url, location.href).href).some((e) => e.encodedBodySize && e.transferSize < 2000);
-  const last = recall();
-  const light = cached && last ? last === 'light' : speed < FAST;
-  keep(light ? 'light' : 'full');
-  return { light, buffer };
+  return { fast: (await rate) > FAST, buffer };
 }
 
 // megabytes down so far, told as each file lands

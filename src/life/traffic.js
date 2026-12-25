@@ -9,6 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { toFloatGeometry } from '../vehicle/model.js';
 import VEH from './vehicles.json';
 import { useInstancing } from '../city/instancing.js';
+import { own, ownMap } from '../core/look.js';
 import { U } from '../core/shared.js';
 import { streetLight } from '../city/lightmap.js';
 import { mulberry32 } from '../core/rng.js';
@@ -82,15 +83,26 @@ function paintFor(type, v) {
   return mix(p, c(0.42, 0.36, 0.26), step(0.94, v));
 }
 
-function trafficMaterial(type, src, lightmap, near) {
+// models that differ only in size, lamps and pictures share a material (core/look.js)
+const kinds = new Map();
+function dress(mesh, type, src, lightmap, near) {
+  const cabin = type.name === 'bus' ? 0.75 : type.name === 'minibus' ? 0.45 : 0.03;
+  const look = { len: type.len, roof: type.roof, w: type.w, paintLum: type.paintLum, emax: type.emax, cabin, maps: { diff: src.map, mr: src.metalnessMap, emit: src.emissiveMap } };
+  const kind = [['taxi', 'van', 'minibus'].includes(type.name) ? type.name : 'car', type.paintLum > 0, type.emax < 0.01, near].join();
+  if (!kinds.has(kind)) kinds.set(kind, trafficMaterial(type, look, lightmap, near));
+  mesh.material = kinds.get(kind);
+  mesh.userData.look = look;
+}
+
+function trafficMaterial(type, look, lightmap, near) {
   const m = near ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial();
   const info = attribute('aCar', 'vec4'); // paint variant, brake, seed, unused
   const P = positionGeometry, N = normalGeometry;
-  const L = type.len, H = type.roof;
+  const L = own('len', look), H = own('roof', look);
   const variant = info.x, brake = info.y;
-  const alb = texture(src.map, uv());
-  const mr = texture(src.metalnessMap, uv());
-  const emt = texture(src.emissiveMap, uv());
+  const alb = ownMap('diff', look);
+  const mr = ownMap('mr', look);
+  const emt = ownMap('emit', look);
   const lum = dot(alb.rgb, LUMA);
   let paint = mr.r;
   let glass = alb.a;
@@ -98,13 +110,13 @@ function trafficMaterial(type, src, lightmap, near) {
   if (type.name === 'minibus') {
     // the coaster's livery: cream body, the band above the windows and the roof in the route colour
     const roofCol = mix(vec3(0.02, 0.26, 0.07), vec3(0.42, 0.02, 0.015), step(0.6, variant));
-    const band = smoothstep(H * 0.8, H * 0.83, P.y);
-    const shade = lum.div(type.paintLum).min(1.3);
+    const band = smoothstep(H.mul(0.8), H.mul(0.83), P.y);
+    const shade = lum.div(own('paintLum', look)).min(1.3);
     col = mix(alb.rgb, mix(vec3(0.66, 0.58, 0.4), roofCol, band).mul(shade), paint);
     // its windows are painted dark into the body texture: let them read as glass
-    glass = glass.max(paint.mul(smoothstep(0.06, 0.02, lum)).mul(step(P.y, H * 0.8)).mul(step(0.9, P.y)));
+    glass = glass.max(paint.mul(smoothstep(0.06, 0.02, lum)).mul(step(P.y, H.mul(0.8))).mul(step(0.9, P.y)));
   } else if (type.paintLum > 0) {
-    const shade = lum.div(type.paintLum).min(1.6);
+    const shade = lum.div(own('paintLum', look)).min(1.6);
     col = mix(alb.rgb, paintFor(type, variant).mul(shade), paint);
   } else col = alb.rgb;
   col = mix(col, vec3(0.008, 0.009, 0.011), glass);
@@ -121,20 +133,19 @@ function trafficMaterial(type, src, lightmap, near) {
   m.alphaTest = 0.5;
 
   // lamps: authored emission, white at the nose, red at the tail and brighter under braking
-  const nose = smoothstep(-0.3 * L, -0.38 * L, P.z), tail = smoothstep(0.3 * L, 0.38 * L, P.z);
-  const em = emt.rgb.mul(type.emax);
+  const nose = smoothstep(L.mul(-0.3), L.mul(-0.38), P.z), tail = smoothstep(L.mul(0.3), L.mul(0.38), P.z);
+  const em = emt.rgb.mul(own('emax', look));
   const red = smoothstep(0.08, 0.25, em.r.sub(em.g.max(em.b)));
   let lamps = em.mul(float(2.5).add(nose.mul(U.headlights).mul(7))).mul(mix(float(1), mix(float(1.6), float(5), brake), tail.mul(red)));
   if (type.emax < 0.01) {
     // no authored lamps on this one: a pair at each corner
-    const pair = smoothstep(0.13, 0.09, abs(abs(P.x).sub(type.w * 0.72))).mul(smoothstep(0.12, 0.08, abs(P.y.sub(0.78))));
+    const pair = smoothstep(0.13, 0.09, abs(abs(P.x).sub(own('w', look).mul(0.72)))).mul(smoothstep(0.12, 0.08, abs(P.y.sub(0.78))));
     lamps = vec3(1.0, 0.92, 0.8).mul(pair.mul(step(N.z, -0.5)).mul(nose).mul(9))
       .add(vec3(1.0, 0.03, 0.03).mul(pair.mul(step(0.5, N.z)).mul(tail).mul(mix(float(2.5), float(8), brake))));
   }
   let e = lamps;
   // cabins lit from inside: buses and minibuses bright, cars faint
-  const cabin = type.name === 'bus' ? 0.75 : type.name === 'minibus' ? 0.45 : 0.03;
-  e = e.add(vec3(0.85, 0.9, 1.0).mul(glass.mul(cabin)));
+  e = e.add(vec3(0.85, 0.9, 1.0).mul(glass.mul(own('cabin', look))));
   // neon from the street on the paint
   const ipr = attribute('iPR', 'vec4');
   const lm = streetLight(lightmap, ipr.xz);
@@ -194,7 +205,8 @@ export class Traffic {
         // one placeholder instance so the warm-up compile has something finite to draw
         geo.instanceCount = 1;
         geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
-        const mesh = new THREE.Mesh(geo, trafficMaterial(type, src.material, this.lightmap, near));
+        const mesh = new THREE.Mesh(geo);
+        dress(mesh, type, src.material, this.lightmap, near);
         mesh.frustumCulled = false;
         mesh.name = `${type.name}-${k}`;
         this.group.add(mesh);

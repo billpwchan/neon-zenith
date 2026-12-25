@@ -60,6 +60,7 @@ export class Screens {
             <a class="btn ghost" href="${REPO}" target="_blank" rel="noopener"><span class="zh">源碼</span>GITHUB ★</a>
           </div>
           <div class="t-press">PRESS ENTER</div>
+          <div class="t-wait"><div class="bar"><i></i></div><span class="st"></span></div>
         </div>
         <div class="t-foot">WEBGPU · THREE.JS · LIT IN BLENDER CYCLES<br>POLY HAVEN CC0 · MODELS CC BY · FONTS OFL</div>
       </div>
@@ -114,13 +115,52 @@ export class Screens {
     else if (a === 'share') this.shareRun(+data.i, +data.t, data.m);
   }
 
+  // the title before the city is here
+  wait() {
+    this.waiting = true;
+    this.title.classList.add('waiting');
+    this.showTitle(true);
+    this.keys = (e) => { if (e.repeat) return; if (e.code === 'Enter' && !this.open) this.act('start'); else if (e.code === 'Escape') this.closePause(); };
+    addEventListener('keydown', this.keys);
+  }
+
+  progress(f, text) {
+    if (!this.waiting || this.broken) return;
+    this.title.querySelector('.t-wait i').style.width = `${Math.round(f * 100)}%`;
+    this.title.querySelector('.t-wait .st').textContent = this.queued ? `${this.queued} · 就緒後自動開始 STARTS BY ITSELF · ${Math.round(f * 100)}%` : text;
+    this.last = [f, text];
+  }
+
+  // chosen before the city is here: it says so, and starts by itself
+  queue(label) {
+    this.queued = label;
+    this.closePause();
+    this.title.classList.add('queued');
+    this.progress(...(this.last ?? [0, '']));
+  }
+
+  arrived() {
+    this.waiting = false;
+    removeEventListener('keydown', this.keys);
+    this.title.classList.remove('waiting', 'queued');
+  }
+
+  failed(message) {
+    this.broken = true;
+    this.closePause();
+    this.title.classList.add('failed');
+    const st = this.title.querySelector('.t-wait .st');
+    st.className = 'st err';
+    st.textContent = message;
+  }
+
   showTitle(on) {
     this.title.classList.toggle('hidden', !on);
     if (!on) return;
     const spans = this.title.querySelectorAll('.t-zh span');
     // ignite the four characters one by one, like tubes catching
     spans.forEach((s, i) => setTimeout(() => s.classList.add('on'), 500 + i * 360 + (i === 2 ? 220 : 0)));
-    setTimeout(() => this.title.querySelectorAll('.t-en, .t-tag, .t-menu, .t-press').forEach((e) => e.classList.add('on')), 1500);
+    setTimeout(() => this.title.querySelectorAll('.t-en, .t-tag, .t-menu, .t-press').forEach((e) => e.classList.add('on')), this.waiting ? 350 : 1500);
   }
 
   hideTitle() {

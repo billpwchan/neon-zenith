@@ -49,7 +49,7 @@
 
 /* ---------- loader ---------- */
 #loader {
-  position: absolute; inset: 0; display: grid; place-items: end start; padding: max(6vh, 28px) max(5vw, 24px); background: #04040a;
+  position: absolute; inset: 0; display: grid; place-items: end start; padding: max(6vh, 28px) max(5vw, 24px);
   transition: opacity 0.9s ease; pointer-events: auto; z-index: 30;
 }
 #loader.done { opacity: 0; pointer-events: none; }
@@ -111,6 +111,18 @@
 .t-foot { position: absolute; right: var(--gutter); bottom: var(--gutter); text-align: right; font-size: 11px; color: var(--ink-faint); letter-spacing: 0.12em; line-height: 1.8; }
 .t-press { margin-top: 26px; font-size: 11px; letter-spacing: 0.4em; color: var(--ink-dim); opacity: 0; transition: opacity 1s ease 1.8s; }
 .t-press.on { opacity: 1; animation: breathe 2.6s ease-in-out infinite 2.6s; }
+/* while the city is still on its way the menu is up and works: what is chosen starts by itself once it is here */
+.t-wait { display: none; margin-top: 26px; width: min(420px, 80vw); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--ink-dim); }
+.t-wait .bar { height: 1px; background: var(--ink-faint); margin-bottom: 12px; position: relative; }
+.t-wait .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--cyan); box-shadow: var(--glow); transition: width 0.35s ease; }
+.t-wait .err { color: #ff7a8a; white-space: pre-wrap; line-height: 1.7; }
+#title.waiting .t-wait { display: block; }
+#title.waiting .t-press { display: none; }
+#title.waiting .t-en, #title.waiting .t-tag { transition-delay: 0s; transition-duration: 0.7s; }
+#title.waiting .t-menu { transition-delay: 0.15s; transition-duration: 0.6s; }
+#title.queued .t-wait .bar i { background: var(--mag); box-shadow: 0 0 6px rgba(255, 61, 242, 0.6); }
+#title.queued .t-wait { color: var(--ink); }
+#title.failed .btn[data-act=start], #title.failed .btn[data-act=runs], #title.failed .bar { display: none; }
 @keyframes breathe { 50% { opacity: 0.35; } }
 
 /* ---------- HUD ---------- */

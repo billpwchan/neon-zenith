@@ -8,10 +8,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {
-  texture, uv, vec2, vec3, float, color, positionWorld, normalWorld, normalMap, attribute, mix, smoothstep, step, fract, select, cross,
-  normalize, cameraPosition, min, Fn, lights, normalView, positionViewDirection,
+  texture, uv, vec2, vec3, float, positionWorld, normalWorld, normalMap, attribute, mix, smoothstep, step, fract, select, cross,
+  normalize, cameraPosition, min, Fn, lights, normalView, positionViewDirection, positionView, normalGeometry,
+  transformNormalToView, negateOnBackSide,
 } from 'three/tsl';
 import { noiseTex } from '../core/shared.js';
+import { own, ownMap } from '../core/look.js';
+import { iPR, instancePosition, rotY } from './instancing.js';
 import { hash12 } from '../tsl/util.js';
 import { toFloatGeometry } from '../vehicle/model.js';
 import D from './district.json';
@@ -33,25 +36,42 @@ function unpacked(t) {
   plain.needsUpdate = true;
   return plain;
 }
+const lightMap = (t) => { t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; };
+const tiled = (t, k) => { if (k !== 'diff') t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+
+// The full surfaces, one at a time behind the running city: each takes the lighter map's place wherever that
+// is read. Same format, so no shader is built again. The 4K light map only where the chip takes it compressed (unpacked it
+// would fill 170 MB).
+let lmNode = null; // what samples the light map
+export async function sharpen({ lm, ph }) {
+  const jobs = [];
+  if (ktx2.workerConfig.bptcSupported) jobs.push([lm, '/district/lightmap.ktx2', lightMap, (t) => { lmNode.value = t; }]);
+  for (const [id, set] of Object.entries(ph)) for (const k of ['nor', 'diff', 'arm']) jobs.push([set[k], `/district/ph/${id}_${k}.ktx2`, (t) => tiled(t, k), (t) => { set[k] = t; }]);
+  for (const [old, url, dress, put] of jobs) {
+    const t = dress(await ktx2.loadAsync(url));
+    if (t.format !== old.format) { t.dispose(); continue; }
+    put(t);
+    await new Promise((r) => setTimeout(r, 250));
+    old.dispose();
+  }
+  performance.mark('sharp');
+}
 // `glb` is the street itself, fetched by the caller (core/line.js times the line with it)
-export async function loadDistrict(renderer, { small = false, glb }) {
+export async function loadDistrict(renderer, { glb }) {
   ktx2 ??= new KTX2Loader().detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
-  const light = small || !ktx2.workerConfig.bptcSupported; // unpacked, the 4K map would take 170 MB of memory
   const [scene, props, lm, ground] = await Promise.all([
     glb.then((b) => gltf.parseAsync(b, '/district/')),
-    gltf.loadAsync(`/district/props${small ? CUT : ''}.glb`),
-    ktx2.loadAsync(light ? '/district/lightmap_2k.ktx2' : '/district/lightmap.ktx2').then(unpacked),
+    gltf.loadAsync(`/district/props${CUT}.glb`),
+    ktx2.loadAsync('/district/lightmap_2k.ktx2').then(unpacked),
     ktx2.loadAsync('/district/ground.ktx2').then(unpacked),
   ]);
-  for (const t of [lm, ground]) { t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
+  for (const t of [lm, ground]) lightMap(t);
   const ids = new Set();
   scene.scene.traverse((o) => { if (o.isMesh && o.material.userData.nz_tex) ids.add(o.material.userData.nz_tex); });
   const ph = {};
   await Promise.all([...ids].map(async (id) => {
-    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${!small ? '' : k === 'arm' ? CUT : '_1k'}.ktx2`)));
-    for (const t of [nor, arm]) t.colorSpace = THREE.NoColorSpace;
-    for (const t of [diff, nor, arm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${k === 'arm' ? CUT : '_1k'}.ktx2`).then((t) => tiled(t, k))));
     ph[id] = { diff, nor, arm };
   }));
   return { scene: scene.scene, props: props.scene, lm, ground, ph };
@@ -64,9 +84,9 @@ export const groundUV = (xz) => vec2(xz.x.sub(R.x0).div(R.x1 - R.x0), float(R.z1
 export const insideRegion = (xz) => xz.x.sub(R.x0).min(float(R.x1).sub(xz.x)).min(xz.y.sub(R.z0)).min(float(R.z1).sub(xz.y));
 
 // rain streaks down every wall, as compose.py's grime() darkens the base colour in Blender
-const grime = (amount) => {
+const grime = (clean) => {
   const n = texture(noiseTex, vec2(positionWorld.x.add(positionWorld.z).mul(0.35), positionWorld.y.mul(0.35))).a;
-  return mix(float(1), float(1 - amount), smoothstep(0.42, 0.78, n));
+  return mix(float(1), clean, smoothstep(0.42, 0.78, n));
 };
 
 // A room behind every lit pane (interior mapping). export.py gives each pane its own frame: metres across and up
@@ -120,52 +140,80 @@ const room = Fn(() => {
   return shade.mul(fract(seed.mul(7.31)).mul(0.6).add(0.7));
 });
 
-// the surface as glTF describes it, or as the Poly Haven set its extras name
-function surface(src, ph) {
-  const ex = src.userData;
-  const t = ex.nz_tex && ph[ex.nz_tex];
-  const s = {};
-  if (t) {
-    s.alb = texture(t.diff).rgb.mul(vec3(...ex.nz_tint));
-    const arm = texture(t.arm);
-    s.ao = arm.r; s.rough = arm.g; s.metal = arm.b;
-    // glTF UVs run down the image; derivative tangents then need the y flip GLTFLoader also applies
-    s.normal = normalMap(texture(t.nor), vec2(1, -1));
-  } else {
-    s.alb = src.map ? texture(src.map).rgb.mul(color(src.color)) : color(src.color);
-    s.ao = src.aoMap ? texture(src.aoMap).r : float(1);
-    s.rough = src.roughnessMap ? texture(src.roughnessMap).g.mul(src.roughness) : float(src.roughness);
-    s.metal = src.metalnessMap ? texture(src.metalnessMap).b.mul(src.metalness) : float(src.metalness);
-    if (src.normalMap) s.normal = normalMap(texture(src.normalMap), vec2(src.normalScale.x, src.normalScale.y));
-  }
-  if (ex.nz_grime) s.alb = s.alb.mul(grime(ex.nz_grime));
+// What sets a surface apart from the others of its kind: as glTF describes it, or the Poly Haven set its extras name
+function lookOf(src, ph) {
+  const ex = src.userData, set = ex.nz_tex && ph[ex.nz_tex];
   // Blender's tubes run to strength 45, which AgX takes in its stride; under ACES and the game's bloom that much
   // turns every board into a haze, so strong emitters are rolled off (windows at 1-3 barely move)
   const I = src.emissiveIntensity * EXPO;
-  let e = color(src.emissive).mul(I / (1 + I / 8));
-  if (src.emissiveMap) e = e.mul(texture(src.emissiveMap).rgb);
-  s.emit = src.emissive.getHex() ? e : null;
-  s.room = !!s.emit && src.name.startsWith('glass_');
-  return s;
+  return {
+    tint: set ? new THREE.Color(...ex.nz_tint) : src.color,
+    clean: 1 - (ex.nz_grime || 0),
+    rough: set ? 1 : src.roughness,
+    metal: set ? 1 : src.metalness,
+    // glTF UVs run down the image; derivative tangents then need the y flip GLTFLoader also applies
+    bump: set ? new THREE.Vector2(1, -1) : src.normalScale,
+    emit: src.emissive.clone().multiplyScalar(I / (1 + I / 8)),
+    opacity: src.opacity,
+    maps: set || { diff: src.map, arm: src.roughnessMap, nor: src.normalMap },
+  };
 }
 
-function material(src, s, light, panes = false) {
-  const m = new THREE.MeshStandardNodeMaterial({ name: src.name, side: src.side });
-  // a metal's colour is its specular; everything else gets its diffuse from the bake alone
-  m.colorNode = s.alb.mul(s.metal);
-  m.roughnessNode = s.rough;
-  // glass reflects the environment alone: the moon, a point light, would be a sub-pixel spike on a near-mirror pane
-  if (src.name.startsWith('glass_')) m.lightsNode = lights([]);
-  m.metalnessNode = s.metal;
-  if (s.normal) m.normalNode = s.normal;
-  const lit = s.alb.mul(s.ao).mul(light);
-  const emit = s.emit && (s.room && panes ? s.emit.mul(room()) : s.emit);
-  m.emissiveNode = emit ? lit.add(emit) : lit;
-  if (src.alphaTest > 0 || src.transparent) {
-    m.opacityNode = src.map ? texture(src.map).a.mul(src.opacity) : float(src.opacity);
-    m.alphaTest = src.alphaTest || 0.5;
-  }
-  return m;
+// The normal of an instance, turned with it. three takes the frame of a normal map from the mesh's own normal, which
+// knows nothing of the instance, so it is worked out here the way three does (thetenthplanet.de/archives/1180)
+function turnedNormal(map, bump) {
+  const n = transformNormalToView(rotY(normalGeometry, iPR.w)).toVarying().normalize().toVar();
+  const facing = negateOnBackSide(n);
+  if (!map) return facing;
+  const q0 = positionView.dFdx(), q1 = positionView.dFdy(), a = uv().dFdx(), b = uv().dFdy();
+  const p1 = q1.cross(n), p0 = n.cross(q0);
+  const T = p1.mul(a.x).add(p0.mul(b.x)).toVar(), B = p1.mul(a.y).add(p0.mul(b.y)).toVar();
+  const det = T.dot(T).max(B.dot(B)), k = det.equal(0).select(0, det.inverseSqrt());
+  const t = map.rgb.mul(2).sub(1).toVar();
+  return T.mul(t.x.mul(bump.x).mul(k)).add(B.mul(t.y.mul(bump.y).mul(k))).add(facing.mul(t.z)).normalize();
+}
+
+// One material for each kind of surface (core/look.js), dressed on `mesh` with the look of `src`
+function dresser(ph) {
+  const kinds = new Map();
+  const dress = (mesh, src, { light, from, panes = false, turned = false }) => {
+    const look = lookOf(src, ph), { maps } = look, grimy = !!src.userData.nz_grime, set = !!src.userData.nz_tex;
+    const glows = !!src.emissive.getHex(), glass = src.name.startsWith('glass_'), cut = src.alphaTest > 0 || src.transparent;
+    const kind = [from, set, !!maps.diff, !!maps.arm, !!maps.nor, grimy, glows, glass, panes, cut, src.side].join();
+    if (!kinds.has(kind)) {
+      const m = new THREE.MeshStandardNodeMaterial({ name: src.name, side: src.side });
+      const diff = maps.diff && ownMap('diff', look), arm = maps.arm && ownMap('arm', look), nor = maps.nor && ownMap('nor', look);
+      let alb = own('tint', look), rough = own('rough', look), metal = own('metal', look);
+      if (diff) alb = diff.rgb.mul(alb);
+      if (grimy) alb = alb.mul(grime(own('clean', look)));
+      if (arm) { rough = arm.g.mul(rough); metal = arm.b.mul(metal); }
+      // a metal's colour is its specular; everything else gets its diffuse from the bake alone
+      m.colorNode = alb.mul(metal);
+      m.roughnessNode = rough;
+      m.metalnessNode = metal;
+      // glass reflects the environment alone: the moon, a point light, would be a sub-pixel spike on a near-mirror pane
+      if (glass) m.lightsNode = lights([]);
+      if (turned) { m.positionNode = instancePosition(); m.normalNode = turnedNormal(nor, own('bump', look)); }
+      else if (nor) m.normalNode = normalMap(nor, own('bump', look));
+      let e = (set ? alb.mul(arm.r) : alb).mul(light);
+      if (glows) e = e.add(glass && panes ? own('emit', look).mul(room()) : own('emit', look));
+      if (turned) {
+        // the bake holds no specular, but in light from all round a dielectric still reflects a Fresnel share of
+        // it: that sheen is what shows a glossy black bin bag under the neon instead of a hole
+        const f = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(5).mul(0.96).add(0.04);
+        e = e.add(light.mul(f).mul(float(1).sub(rough).pow(2)).mul(float(1).sub(metal)));
+      }
+      m.emissiveNode = e;
+      if (cut) {
+        m.opacityNode = diff ? diff.a.mul(own('opacity', look)) : own('opacity', look);
+        m.alphaTest = src.alphaTest || 0.5;
+      }
+      kinds.set(kind, m);
+    }
+    mesh.material = kinds.get(kind);
+    mesh.userData.look = look;
+  };
+  return { dress, kinds };
 }
 
 export function createDistrict(data) {
@@ -176,29 +224,26 @@ export function createDistrict(data) {
   root.position.set(D.origin[0], 0, D.origin[1]);
   group.add(root);
 
-  const lmLight = texture(data.lm, uv(1)).rgb.mul(EXPO);
+  lmNode = texture(data.lm, uv(1));
+  const lmLight = lmNode.rgb.mul(EXPO);
   // signs and cables have no bake of their own: the street's light reaches them from below
   const spill = texture(data.ground, groundUV(positionWorld.xz)).rgb.mul(EXPO * 0.6)
     .mul(smoothstep(-0.6, 0.4, normalWorld.y.negate()).mul(0.6).add(0.4));
-  const cache = new Map();
+  const { dress, kinds } = dresser(data.ph);
   root.traverse((o) => {
     if (!o.isMesh) return;
     const baked = !!o.geometry.attributes.uv1;
-    const key = o.material.uuid + baked;
-    if (!cache.has(key)) cache.set(key, material(o.material, surface(o.material, data.ph), baked ? lmLight : spill, !!o.geometry.attributes.uv3));
-    o.material = cache.get(key);
+    dress(o, o.material, { light: baked ? lmLight : spill, from: baked ? 'bake' : 'street', panes: !!o.geometry.attributes.uv3 });
     o.frustumCulled = true;
   });
 
-  const props = createProps(data);
+  const props = createProps(data, dress);
   group.add(props.group);
-  return { group, update: props.update, warm: props.warm, materials: cache.size };
+  return { group, update: props.update, warm: props.warm, materials: kinds.size };
 }
 
 // ---------------------------------------------------------------- instanced props, one list per level of detail
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
-
-function createProps(data) {
+function createProps(data, dress) {
   const group = new THREE.Group();
   group.name = 'district-props';
   const nodes = new Map();
@@ -215,7 +260,6 @@ function createProps(data) {
   const irr = attribute('aIrr', 'vec3');
   // the light they were measured in, a little stronger on what faces up
   const light = irr.mul(EXPO).mul(normalWorld.y.mul(0.15).add(0.9));
-  const mats = new Map();
   const sets = [];
   for (const [kind, items] of Object.entries(D.props)) {
     const lods = [0, 1, 2].map((i) => nodes.get(`${kind}_lod${i}`)).filter(Boolean);
@@ -224,28 +268,27 @@ function createProps(data) {
     lods[0][0].geometry.computeBoundingSphere();
     const r = lods[0][0].geometry.boundingSphere.radius;
     const levels = lods.map((parts) => {
-      const matrix = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16).setUsage(THREE.DynamicDrawUsage);
+      const pr = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
       const aIrr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
-      const meshes = parts.map(({ geometry, src }) => {
-        if (!mats.has(src.uuid)) {
-          const s = surface(src, {});
-          const m = material(src, s, light);
-          // the bake holds no specular, but in light from all round a dielectric still reflects a Fresnel share of
-          // it: that sheen is what shows a glossy black bin bag under the neon instead of a hole
-          const f = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(5).mul(0.96).add(0.04);
-          m.emissiveNode = m.emissiveNode.add(light.mul(f).mul(float(1).sub(s.rough).pow(2)).mul(float(1).sub(s.metal)));
-          mats.set(src.uuid, m);
-        }
-        geometry.setAttribute('aIrr', aIrr);
-        const mesh = new THREE.InstancedMesh(geometry, mats.get(src.uuid), n);
-        mesh.instanceMatrix = matrix;
-        mesh.count = 0;
+      const size = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
+      // plain meshes over instanced attributes, as in instancing.js
+      const geos = parts.map(({ geometry, src }) => {
+        const geo = new THREE.InstancedBufferGeometry();
+        geo.index = geometry.index;
+        for (const [k, a] of Object.entries(geometry.attributes)) geo.setAttribute(k, a);
+        geo.setAttribute('iPR', pr);
+        geo.setAttribute('iS', size);
+        geo.setAttribute('aIrr', aIrr);
+        geo.instanceCount = 0;
+        geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+        const mesh = new THREE.Mesh(geo);
+        dress(mesh, src, { light, from: 'prop', turned: true });
         mesh.frustumCulled = false;
         mesh.name = `${kind}`;
         group.add(mesh);
-        return mesh;
+        return geo;
       });
-      return { matrix, aIrr, meshes };
+      return { pr, aIrr, geos };
     });
     // full detail within a few dozen metres of the camera, whatever their size
     const d0 = Math.max(14, r * 26), d1 = Math.max(60, r * 110);
@@ -257,10 +300,10 @@ function createProps(data) {
   const warm = () => {
     for (const s of sets) for (const L of s.levels) {
       const it = s.items[0];
-      _m.compose(_v.set(it[0], it[1], it[2]), _q.setFromAxisAngle(_up, it[3]), _s).toArray(L.matrix.array, 0);
-      L.aIrr.array.set([it[4], it[5], it[6]], 0);
-      for (const m of L.meshes) m.count = 1;
-      L.matrix.needsUpdate = L.aIrr.needsUpdate = true;
+      L.pr.array.set(it.slice(0, 4), 0);
+      L.aIrr.array.set(it.slice(4, 7), 0);
+      for (const g of L.geos) g.instanceCount = 1;
+      L.pr.needsUpdate = L.aIrr.needsUpdate = true;
     }
     last.set(1e9, 0, 0);
   };
@@ -277,14 +320,13 @@ function createProps(data) {
         if (d > 900) continue;
         const li = Math.min(s.levels.length - 1, d < s.d0 ? 0 : d < s.d1 ? 1 : 2);
         const L = s.levels[li], k = counts[li]++;
-        _m.compose(_v.set(it[0], it[1], it[2]), _q.setFromAxisAngle(_up, it[3]), _s);
-        _m.toArray(L.matrix.array, k * 16);
+        for (let i = 0; i < 4; i++) L.pr.array[k * 4 + i] = it[i];
         L.aIrr.array[k * 3] = it[4]; L.aIrr.array[k * 3 + 1] = it[5]; L.aIrr.array[k * 3 + 2] = it[6];
       }
       s.levels.forEach((L, i) => {
         const c = counts[i];
-        for (const m of L.meshes) m.count = c;
-        for (const a of [L.matrix, L.aIrr]) {
+        for (const g of L.geos) g.instanceCount = c;
+        for (const a of [L.pr, L.aIrr]) {
           a.clearUpdateRanges();
           a.addUpdateRange(0, Math.max(1, c) * a.itemSize);
           a.needsUpdate = true;

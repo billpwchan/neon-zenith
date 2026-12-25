@@ -12,6 +12,7 @@ import {
   floor, fwidth, normalize, color,
 } from 'three/tsl';
 import { U } from '../core/shared.js';
+import { own } from '../core/look.js';
 import { streetLight } from '../city/lightmap.js';
 import { LAYER_KIT } from '../city/ground.js';
 import { hash13 } from '../tsl/util.js';
@@ -116,13 +117,17 @@ export function createKiteModel(env) {
     return normalize(normalView.add(vec3(j, k, j.mul(k)).mul(0.22).mul(fade)));
   }
 
-  function makeMaterial(sm, lightmap, inPod) {
+  // a part with nothing special about it differs from the next only in colour and shine (core/look.js)
+  const plain = {};
+  const special = (name) => PAINT.test(name) || RED.test(name) || CHROME.test(name) || /^(Chrome_MetalWorn|Glass|Phare_avant|Phare_arriere|Clignotant|material)$/.test(name);
+  function makeMaterial(sm, look, lightmap, inPod) {
     const name = sm.name;
-    const base = sm.color.clone();
+    if (!special(name) && plain[inPod]) return plain[inPod];
     const m = new THREE.MeshPhysicalNodeMaterial({ envMap: env, envMapIntensity: 1.0 });
-    m.colorNode = color(base);
-    m.roughnessNode = float(sm.roughness);
-    m.metalnessNode = float(sm.metalness);
+    if (!special(name)) plain[inPod] = m;
+    m.colorNode = own('tint', look);
+    m.roughnessNode = own('rough', look);
+    m.metalnessNode = own('metal', look);
     let emit = null;
     if (PAINT.test(name)) {
       // gunmetal: a dark paint reflects almost nothing of a street lit only by signs; this one takes their colour
@@ -233,7 +238,9 @@ export function createKiteModel(env) {
       if (g.pod >= 0) geo.translate(-pods[g.pod].position.x, -pods[g.pod].position.y, -pods[g.pod].position.z);
       geo.computeBoundingSphere();
       tris += geo.index.count / 3;
-      const mesh = new THREE.Mesh(geo, makeMaterial(g.sm, lightmap, g.pod >= 0));
+      const look = { tint: g.sm.color, rough: g.sm.roughness, metal: g.sm.metalness };
+      const mesh = new THREE.Mesh(geo, makeMaterial(g.sm, look, lightmap, g.pod >= 0));
+      mesh.userData.look = look;
       mesh.name = `kite-${g.pod >= 0 ? 'pod' + g.pod : 'body'}-${g.sm.name}`;
       if (g.sm.name === 'Glass') mesh.renderOrder = 1;
       (g.pod >= 0 ? pods[g.pod] : car).add(mesh);
