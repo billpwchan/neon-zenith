@@ -3,6 +3,7 @@ import { MAP, toMap, districtLabels } from './citymap.js';
 import { fmtTime } from './hud.js';
 import { CITY } from '../city/layout.js';
 import { isTouch } from './touch.js';
+import { Lesson } from './lesson.js';
 
 const CONTROLS = [
   ['油門 / 剎車 Thrust / brake', 'W / S'],
@@ -53,11 +54,12 @@ const CREDITS = [
 ];
 
 export class Screens {
-  constructor(root, { settings, runs, onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, onSaid, mapImage }) {
+  constructor(root, { settings, runs, onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, onSaid, onBack, mapImage, input }) {
     this.root = root;
     this.settings = settings;
     this.runs = runs;
-    this.cb = { onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, onSaid };
+    this.cb = { onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, onSaid, onBack };
+    this.input = input;
     this.mapImage = mapImage;
     this.open = null;
     root.insertAdjacentHTML('beforeend', `
@@ -137,32 +139,51 @@ export class Screens {
     this.waiting = true;
     this.title.classList.add('waiting');
     this.showTitle(true);
-    this.keys = (e) => { if (e.repeat) return; if (e.code === 'Enter' && !this.open) this.act('start'); else if (e.code === 'Escape') this.closePause(); };
+    this.keys = (e) => {
+      if (e.repeat) return;
+      if (e.code === 'Enter' && !this.open && !this.queued) { this.cb.onUi?.(); this.act('start'); }
+      else if (e.code === 'Escape') { if (this.queued && !this.open) this.unqueue(); else this.closePause(); }
+    };
     addEventListener('keydown', this.keys);
   }
 
   progress(f, text) {
     if (!this.waiting || this.broken) return;
     this.title.querySelector('.t-wait i').style.width = `${Math.round(f * 100)}%`;
-    this.title.querySelector('.t-wait .st').textContent = this.queued ? `${this.queued} · 就緒後自動開始 STARTS BY ITSELF · ${Math.round(f * 100)}%` : text;
+    this.title.querySelector('.t-wait .st').textContent = text;
+    this.lesson?.progress(f);
     this.last = [f, text];
   }
 
   // chosen before the city is here: it says so, and starts by itself
   queue(label) {
+    performance.mark('go');
     this.queued = label;
     this.closePause();
+    document.activeElement?.blur?.(); // or the space bar would press the button again
+    this.lesson ??= new Lesson(this.title, document.getElementById('film'), this.input, { touch: isTouch(), onBack: () => this.unqueue() });
     this.title.classList.add('queued');
+    this.lesson.start(label);
     this.progress(...(this.last ?? [0, '']));
+  }
+
+  // back to the menu, the city goes on coming
+  unqueue() {
+    this.queued = null;
+    this.lesson.stop(true);
+    this.title.classList.remove('queued');
+    this.cb.onBack();
   }
 
   arrived() {
     this.waiting = false;
     removeEventListener('keydown', this.keys);
-    this.title.classList.remove('waiting', 'queued');
+    this.title.classList.remove('waiting');
+    if (this.queued) this.lesson.stop();
   }
 
   failed(message) {
+    if (this.queued) this.unqueue();
     this.broken = true;
     this.closePause();
     this.title.classList.add('failed');
@@ -182,7 +203,7 @@ export class Screens {
 
   hideTitle() {
     this.title.classList.add('out');
-    setTimeout(() => this.title.classList.add('hidden'), 800);
+    setTimeout(() => { this.title.classList.add('hidden'); this.title.classList.remove('queued'); }, 800);
   }
 
   showPause(tab = 'menu') {

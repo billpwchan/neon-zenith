@@ -106,17 +106,19 @@ async function boot() {
   const book = new RunBook(runs);
   const mapImage = drawCityMap(city);
   const hud = new Hud(ui, mapImage);
+  const input = new Input();
   const bare = params.has('cam') || params.has('fly'); // a camera for making pictures: no title
   // ?run=1&t=72.34: a link from somebody who drove run 1 in that time
   const rt = parseFloat(params.get('t'));
   const rival = runs[params.get('run')] && rt > 3 && rt < 3600 ? { i: +params.get('run'), t: rt } : null;
   let game, live = false, chosen = null; // live: the shaders are ready too, not only the city
-  const play = (label, begin) => { if (live) begin(); else { chosen = begin; screens.queue(label); } };
+  const play = (label, begin) => { if (live) begin(); else { chosen = begin; screens.queue(label); if (touch) touchUi.show(true); } };
   screens = new Screens(ui, {
-    settings, runs: book, mapImage,
-    onStart: () => play('出發 FREE RIDE', () => game.startFree()),
+    settings, runs: book, mapImage, input,
+    onBack: () => { chosen = null; touchUi.show(false); },
+    onStart: () => play('<span class="zh">出發</span>FREE RIDE', () => game.startFree()),
     onResume: () => (live ? game.pauseToggle() : screens.closePause()),
-    onRun: (i) => play(`${runs[i].zh} ${runs[i].en}${rival?.i === i ? ` · 對手 TO BEAT ${fmtTime(rival.t)}` : ''}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
+    onRun: (i) => play(`<span class="zh">${runs[i].zh}</span>${runs[i].en}${rival?.i === i ? ` · 對手 TO BEAT ${fmtTime(rival.t)}` : ''}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
     onReset: () => game?.reset(),
     onEndRun: () => game?.endRun(),
     onWaypoint: (x, z) => game?.setWaypoint(x, z),
@@ -124,6 +126,8 @@ async function boot() {
     onSaid: said,
     onSetting: (k) => (game ? applySetting(k) : keepSettings()),
   });
+  const touch = isTouch();
+  const touchUi = createTouch(ui, input);
   const keepSettings = () => { try { localStorage.setItem('nz.settings', JSON.stringify(settings)); } catch {} };
   if (!bare) {
     screens.wait();
@@ -229,15 +233,12 @@ async function boot() {
   const street = city.xs.reduce((a, l) => (l.w < 20 && Math.abs(l.p + 720) < Math.abs(a.p + 720) ? l : a), city.xs[0]);
   kite.place(street.p - 5.4, 0, -150, 0); // pulled in at the kerb, mid-block
   const rig = new CameraRig(camera, kite, city);
-  const input = new Input();
 
   const shards = buildShards(city);
   const visuals = new RunVisuals();
   scene.add(visuals.group);
   const lightning = new Lightning((d) => sound.thunder(d));
-  const touch = isTouch();
   hud.onPrompt = () => input.queue.push('confirm');
-  const touchUi = createTouch(ui, input);
   const fade = ui.querySelector('#fade');
   const attract = new Attract(camera, kite, city, fade);
   function applySetting(k) {

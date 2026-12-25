@@ -120,8 +120,43 @@
 #title.waiting .t-press { display: none; }
 #title.waiting .t-en, #title.waiting .t-tag { transition-delay: 0s; transition-duration: 0.7s; }
 #title.waiting .t-menu { transition-delay: 0.15s; transition-duration: 0.6s; }
-#title.queued .t-wait .bar i { background: var(--mag); box-shadow: 0 0 6px rgba(255, 61, 242, 0.6); }
-#title.queued .t-wait { color: var(--ink); }
+/* chosen before the city is here: the menu steps aside for the film and the controls (lesson.js) */
+.t-wrap, .t-foot, #title::before { transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.3, 0, 0.2, 1), visibility 0s; }
+#title.queued .t-wrap { opacity: 0; visibility: hidden; transform: translateX(-28px); transition-delay: 0s, 0s, 0.5s; }
+#title.queued .t-foot, #title.queued::before { opacity: 0; }
+.t-go { position: absolute; left: 0; right: 0; bottom: 0; padding: 120px var(--gutter) calc(var(--gutter) * 1.5); display: grid; justify-items: center; gap: 26px; opacity: 0; visibility: hidden; transform: translateY(18px); background: linear-gradient(to top, rgba(4, 4, 12, 0.86), rgba(4, 4, 12, 0.5) 55%, rgba(4, 4, 12, 0)); transition: opacity 0.6s ease 0.25s, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s; }
+#title.queued .t-go { opacity: 1; visibility: visible; transform: none; }
+.g-name { font-size: 12px; letter-spacing: 0.4em; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+.g-name .zh { font-family: var(--zh-serif); font-size: 24px; letter-spacing: 0.16em; margin-right: 14px; vertical-align: -2px; }
+.g-keys { display: flex; gap: 40px; }
+.g-keys > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; align-content: start; }
+.g-keys p { flex-basis: 100%; margin: 6px 0 0; text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--ink-dim); }
+.g-keys p .zh { display: block; font-size: 14px; letter-spacing: 0.1em; color: var(--ink); margin-bottom: 4px; }
+.t-go kbd { font: 13px var(--mono); min-width: 46px; height: 46px; padding: 0 12px; box-sizing: border-box; display: grid; place-items: center; color: var(--ink); background: rgba(8, 11, 24, 0.72); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 3px 0 rgba(150, 225, 255, 0.16); transition: transform 0.12s, box-shadow 0.12s, background 0.35s, border-color 0.35s, color 0.35s; }
+.t-go kbd.done { border-color: var(--cyan); color: #fff; }
+.t-go kbd.on { transform: translateY(3px); box-shadow: 0 0 0 transparent, 0 0 22px rgba(59, 232, 255, 0.5); background: rgba(59, 232, 255, 0.28); border-color: var(--cyan); }
+.g-wait { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px 24px; width: min(560px, 100%); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--ink); }
+.g-wait b { display: inline-block; min-width: 3.4em; font-weight: 400; color: #fff; }
+.g-wait .en { margin-left: 10px; color: var(--ink-dim); }
+.g-wait .bar { grid-column: 1 / -1; height: 2px; background: var(--ink-faint); position: relative; }
+.g-wait .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--mag); box-shadow: 0 0 8px rgba(255, 61, 242, 0.7); transition: width 0.35s ease; }
+.g-back { pointer-events: auto; cursor: pointer; font: inherit; letter-spacing: 0.16em; color: var(--ink-dim); background: none; border: 0; padding: 8px 0; }
+.g-back .zh { margin-right: 8px; }
+.g-back:hover, .g-back:focus-visible { color: #fff; outline: none; }
+.g-cap { position: absolute; bottom: 196px; font-size: 9px; letter-spacing: 0.18em; line-height: 1.7; color: var(--ink-dim); text-align: center; }
+.g-cap .zh { display: block; font-size: 13px; letter-spacing: 0.1em; color: var(--ink); }
+.g-cap.left { left: 28px; width: 150px; }
+.g-cap.right { right: 22px; width: 140px; }
+#title.queued ~ #touch:not(.hidden) { display: block; z-index: 21; }
+#title.queued ~ #touch .tmenu, #title.queued ~ #touch [data-k=cam] { visibility: hidden; }
+@media (pointer: coarse) {
+  .t-go { padding-bottom: 254px; gap: 18px; }
+  .g-wait { width: min(420px, 100%); }
+  .g-wait .en { display: none; }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  .t-go { padding: 60px 200px 22px; }
+}
 #title.failed .btn[data-act=start], #title.failed .btn[data-act=runs], #title.failed .bar { display: none; }
 @keyframes breathe { 50% { opacity: 0.35; } }
 
