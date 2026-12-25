@@ -35,7 +35,7 @@ Neon Zenith is a single, continuous city of **9,373 buildings** on a 3.2 km grid
 - **Advertising that belongs to the city.** About 390 giant LED screens sit on podiums, run up tower shafts and stand on rooftop steel frames. They show sixteen fictional campaigns (cyberware clinics, energy drinks, a bank, a noodle bar) drawn to a canvas at load, so there are no image files and no real brands. They wipe between campaigns, glitch, and show their LED pitch when you fly close.
 - **Weather with weight.** Rain falls as streaks tinted by the neon beneath them and stops under awnings. Lightning lights the underside of the cloud deck, which has a sea of moonlit cloud above it.
 - **A flight model with two regimes.** On the street the KITE hovers a hand's width off the tarmac and drifts like a car. In the air it holds altitude like a VTOL. Taxis, minibuses and KMB buses keep left and stop at signals below you, and sky traffic streams along lanes at 72, 118, 168, 236 and 330 m.
-- **Things to do.** Four time trials with medals (MARKET DASH, SKY LANE, ASCENT, THE DIVE), 31 hidden data shards, a city map with waypoints, and a radio.
+- **Things to do.** Four time trials with medals (MARKET DASH, SKY LANE, ASCENT, THE DIVE), 31 hidden data shards, a city map with waypoints, and a radio. Finish a run and send a friend the link: it opens the same run with your time to beat.
 - **Plays anywhere.** Keyboard, gamepad and touch. Phones get their own HUD and lighter textures. The audio is synthesised at runtime: rain, turbines, thunder and a score that thickens with speed and height. There are no audio files.
 
 ## Gallery
@@ -65,6 +65,7 @@ Neon Zenith is a single, continuous city of **9,373 buildings** on a 3.2 km grid
 | Boost (drift when turning at speed) | `Shift` | `RB` | `BOOST` |
 | Camera | `V` | | `CAM` |
 | Map · reset to street · horn · radio | `M` · `R` · `F` · `B` | | `MAP` |
+| Take a photo: drag round the car, save it, or copy a link to the spot | `P` | | `影` |
 | Menu | `Esc` | | `☰` |
 
 <p align="center"><img src="docs/media/phone.jpg" alt="Neon Zenith on a phone, portrait, with touch controls" width="260"></p>
@@ -140,7 +141,8 @@ WebGPU runs in Chrome and Edge 113+ (Chrome 121+ on Android 12+), Safari 26+, Fi
 | Parameter | Effect |
 |---|---|
 | `?play` | Skip the title, start free ride |
-| `?run=0`…`3` | Start a time trial (market dash, sky lane, ascent, dive) |
+| `?run=0`…`3` | Start a time trial (market dash, sky lane, ascent, dive); add `&t=41.20` for a time to beat |
+| `?car=x,y,z,yaw` | Start with the car standing here |
 | `&bot` | Let the autopilot fly the run |
 | `?fly` / `?cam=x,y,z,yaw,pitch` | Free camera, optionally placed |
 | `?webgl` | Force the WebGL2 backend |

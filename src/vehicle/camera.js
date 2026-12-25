@@ -64,6 +64,29 @@ export class CameraRig {
     this.shakeScale = 1;
   }
 
+  // a photograph: the car hangs where it is and the camera goes round it. It starts from the picture on the screen
+  frame() {
+    const k = this.kite, c = new THREE.Vector3(k.pos.x, k.pos.y + 0.75, k.pos.z), d = this.camera.position.clone().sub(c);
+    const dist = Math.max(4, d.length());
+    this.photo = { c, dist, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(THREE.MathUtils.clamp(d.y / dist, -0.99, 0.99)), pull: 1, fov: Math.min(62, this.camera.fov) };
+  }
+
+  hold(dt) {
+    const v = this.photo, cam = this.camera;
+    const dir = new THREE.Vector3(Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch));
+    const want = v.c.clone().addScaledVector(dir, v.dist);
+    const t = segmentHit(this.city, v.c, want), pullT = t < 1 ? Math.max(0.12, t - 0.04) : 1;
+    v.pull += (pullT - v.pull) * (pullT < v.pull ? 1 : 1 - Math.exp(-dt * 5));
+    want.lerpVectors(v.c, want, v.pull);
+    want.y = Math.max(want.y, groundAt(this.city, want.x, want.z, want.y) + 0.3);
+    clearOfSigns(this.city, want);
+    this.fov = cam.fov = v.fov;
+    cam.updateProjectionMatrix();
+    cam.position.copy(want);
+    cam.lookAt(v.c);
+    this.snap = true;
+  }
+
   cycle() {
     this.mode = this.mode === 'chase' ? 'hood' : this.mode === 'hood' ? 'far' : 'chase';
     this.snap = true;

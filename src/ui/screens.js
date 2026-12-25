@@ -13,6 +13,7 @@ const CONTROLS = [
   ['漂移 Drift', 'SHIFT + turn at speed'],
   ['鏡頭 Camera', 'V'],
   ['地圖 Map', 'M'],
+  ['影相 Photo', 'P'],
   ['重置 Reset to street', 'R'],
   ['響號 Horn', 'F'],
   ['電台 Radio on/off', 'B'],
@@ -28,11 +29,14 @@ const TOUCH = [
   ['漂移 Drift', 'BOOST + 急轉 turn'],
   ['鏡頭 Camera', 'CAM'],
   ['地圖 Map', 'MAP'],
+  ['影相 Photo', '影'],
   ['選單 Menu', '☰'],
 ];
 
 const REPO = 'https://github.com/billpwchan/neon-zenith';
 const SITE = 'https://zenith.billpwchan.art';
+const WORLDS = `<div class="worlds"><span class="zh">其他世界</span>OTHER WORLDS${[['sakura', 'SAKURA FANTASY'], ['halcyon', 'HALCYON'], ['utsuroi', 'UTSUROI']]
+  .map(([h, name]) => `<a href="https://${h}.billpwchan.art/?ref=w-zenith" target="_blank" rel="noopener">${name}</a>`).join('')}</div>`;
 
 // third-party models in the build, and what each licence asks
 const CREDITS = [
@@ -49,11 +53,11 @@ const CREDITS = [
 ];
 
 export class Screens {
-  constructor(root, { settings, runs, onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, mapImage }) {
+  constructor(root, { settings, runs, onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, onSaid, mapImage }) {
     this.root = root;
     this.settings = settings;
     this.runs = runs;
-    this.cb = { onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi };
+    this.cb = { onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, onSaid };
     this.mapImage = mapImage;
     this.open = null;
     root.insertAdjacentHTML('beforeend', `
@@ -120,6 +124,7 @@ export class Screens {
     else if (a === 'run') cb.onRun(+data.i);
     else if (a === 'reset') cb.onReset();
     else if (a === 'endrun') { this.closePause(); cb.onEndRun(); }
+    else if (a === 'photo') cb.onPhoto?.();
     else if (a === 'closemap') this.closeMap();
     else if (a === 'set') { this.settings[data.k] = isNaN(+data.v) ? data.v : +data.v; cb.onSetting(data.k); this.showPause(this.tab); }
     else if (a === 'closeres') this.closeResults();
@@ -201,7 +206,8 @@ export class Screens {
           ? `<div class="runc" data-act="reset"><div class="ix">↺</div><div class="nm"><span class="zh">重新開始</span><small>RESTART RUN · R</small></div><div></div></div>
         <div class="runc" data-act="endrun"><div class="ix">×</div><div class="nm"><span class="zh">結束賽道</span><small>END RUN</small></div><div></div></div>`
           : `<div class="runc" data-act="reset"><div class="ix">↺</div><div class="nm"><span class="zh">返回街道</span><small>BACK TO THE STREET · R</small></div><div></div></div>`}
-      </div>`;
+        ${this.cb.onPhoto ? `<div class="runc" data-act="photo"><div class="ix zh">影</div><div class="nm"><span class="zh">影相</span><small>TAKE A PHOTO${isTouch() ? '' : ' · P'}</small></div><div></div></div>` : ''}
+      </div>${WORLDS}`;
     } else if (tab === 'runs') {
       body = `<div class="runs">${this.runs.list.map((r, i) => {
         const best = this.runs.best(i);
@@ -338,7 +344,7 @@ export class Screens {
   }
 
   // ---- results ----
-  showResults(i, time, best, medal, newBest) {
+  showResults(i, time, best, medal, newBest, rival = null) {
     this.open = 'results';
     this.lastRun = i;
     const r = this.runs.list[i];
@@ -348,18 +354,20 @@ export class Screens {
       <div class="sub">${newBest ? 'NEW BEST · 新紀錄' : 'RUN COMPLETE · 完成'}</div>
       <div class="big">${fmtTime(time)}</div>
       <div class="sub">BEST ${fmtTime(best)}</div>
+      ${rival ? `<div class="duel ${time < rival ? 'won' : ''}"><span class="zh">${time < rival ? '贏咗' : '仲差'} ${Math.abs(time - rival).toFixed(2)} 秒</span>${time < rival ? `${(rival - time).toFixed(2)} S FASTER THAN THE TIME YOU WERE SENT` : `${(time - rival).toFixed(2)} S OFF THE TIME YOU WERE SENT, ${fmtTime(rival)}`}</div>` : ''}
       <div class="medalrow">${r.medals.map((m, k) => `<span class="${time <= m ? 'got' : ''}">${names[k]} ${fmtTime(m)}<span class="medal ${['gold', 'silver', 'bronze'][k]}" style="opacity:${time <= m ? 1 : 0.2}"></span></span>`).join('')}</div>
-      <div class="foot"><button class="btn" data-act="share" data-i="${i}" data-t="${time}" data-m="${medal || ''}"><span class="zh">分享</span>SHARE</button><button class="btn" data-act="retry" data-i="${i}"><span class="zh">再來</span>RETRY · R</button><button class="btn primary" data-act="closeres"><span class="zh">繼續</span>CONTINUE · ENTER</button></div>
-      <a class="src" href="${REPO}" target="_blank" rel="noopener"><span class="zh">源碼</span>OPEN SOURCE ON GITHUB ★</a>`;
+      <div class="foot"><button class="btn" data-act="share" data-i="${i}" data-t="${time}" data-m="${medal || ''}"><span class="zh">${rival && time < rival ? '回敬' : '下戰書'}</span>${rival && time < rival ? 'SEND IT BACK' : 'CHALLENGE A FRIEND'}</button><button class="btn" data-act="retry" data-i="${i}"><span class="zh">再來</span>RETRY · R</button><button class="btn primary" data-act="closeres"><span class="zh">繼續</span>CONTINUE · ENTER</button></div>
+      <a class="src" href="${REPO}" target="_blank" rel="noopener"><span class="zh">源碼</span>OPEN SOURCE ON GITHUB ★</a>${WORLDS}`;
     this.results.classList.remove('hidden');
   }
 
-  // a time to beat travels with a link that drops the reader straight into the same run
+  // the link carries the time to beat and drops the reader straight into the same run
   async shareRun(i, t, medal) {
     const r = this.runs.list[i];
-    const url = `${SITE}/?run=${i}`;
+    const url = `${SITE}/?run=${i}&t=${t.toFixed(2)}`;
     const text = `${r.en} ${r.zh} · ${fmtTime(t)}${medal ? ` · ${medal.toUpperCase()}` : ''} in Neon Zenith. Beat it, in your browser:`;
     const btn = this.results.querySelector('[data-act=share]');
+    this.cb.onSaid?.('shared');
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Neon Zenith 霓虹天頂', text, url }); return; }
       await navigator.clipboard.writeText(`${text} ${url}`);

@@ -41,6 +41,7 @@ export class Game {
     this.visuals.setBeacons(this.runs, true);
     this.hud.setShards(this.collected.size, this.shards.length);
     this.flags = {};
+    this.tipTill = 0;
     this.bot = null;
     this.stats = { hits: 0, hitSum: 0 };
   }
@@ -102,7 +103,7 @@ export class Game {
     this.rig.snap = true;
     this.visuals.setGates(r);
     this.visuals.showBeacons(false);
-    this.hud.setRun(r);
+    this.hud.setRun(r, this.rival?.i === i ? this.rival.t : null);
     this.hud.updateRun(0, 0, r.gates.length, null);
     this.state = 'countdown';
     this.sound.inRun = true;
@@ -126,7 +127,7 @@ export class Game {
     const better = this.book.record(r.i, t, r.splits);
     const medal = this.book.medal(r.i, t);
     this.sound.fanfare(medal);
-    this.screens.showResults(r.i, t, this.book.best(r.i), medal, better);
+    this.screens.showResults(r.i, t, this.book.best(r.i), medal, better, this.rival?.i === r.i ? this.rival.t : null);
     this.endRun();
   }
 
@@ -183,7 +184,7 @@ export class Game {
       // a moving car may have shoved it into something fixed: the fixed thing wins
       k.collide();
       this.rig.update(dt);
-    } else k.syncModel(dt);
+    } else { k.syncModel(dt); if (overlay === 'photo') this.rig.hold(dt); }
 
     for (const e of k.events) {
       if (e === 'liftoff') this.once('liftoff');
@@ -204,7 +205,9 @@ export class Game {
 
   action(a) {
     const o = this.screens.open;
-    if (a === 'pause') { if (o === 'map') this.screens.closeMap(); else if (o === 'results') this.screens.closeResults(); else this.pauseToggle(); }
+    if (a === 'photo') { if (o === 'photo') this.photo.close(); else { if (o === 'pause') this.screens.closePause(); if (!this.screens.open && this.state !== 'countdown') this.photo.open(); } }
+    else if (o === 'photo') { if (a === 'pause') this.photo.close(); else if (a === 'confirm') this.photo.shoot(); }
+    else if (a === 'pause') { if (o === 'map') this.screens.closeMap(); else if (o === 'results') this.screens.closeResults(); else this.pauseToggle(); }
     else if (a === 'map') this.mapToggle();
     else if (a === 'help') { if (!o) this.pauseToggle('controls'); }
     else if (o === 'results') { if (a === 'confirm') this.screens.closeResults(); else if (a === 'reset') { this.screens.closeResults(); this.startRun(this.screens.lastRun); } }
@@ -214,6 +217,7 @@ export class Game {
     else if (a === 'horn') this.sound.horn();
     else if (a === 'radio') { const on = this.sound.toggleRadio(); this.hud.toast(on ? '電台開' : '電台關', on ? 'RADIO ON · NEON FM 88.1' : 'RADIO OFF'); }
     else if (a === 'confirm' && this.nearRun !== null && this.nearRun !== undefined && !this.run) this.startRun(this.nearRun);
+    else if (a === 'confirm' && this.clock < this.tipTill) this.photo.open();
   }
 
   updateRun(dt) {
@@ -279,6 +283,10 @@ export class Game {
     if (this.state === 'play' && this.flags.startT !== undefined && this.clock - this.flags.startT > 4) { this.once('start'); }
     if (k.pos.y > CITY.cloudBase && k.pos.y < CITY.cloudTop) this.once('cloud');
     if (k.pos.y > CITY.cloudTop + 40) this.once('above');
+    // where the city opens up, a word that it can be photographed: over the roofs, above the storm, on the pad
+    for (const [key, here] of [['tipRoofs', k.pos.y > 95], ['tipAbove', k.pos.y > CITY.cloudTop + 60], ['tipPad', k.mode === 'ground' && k.pos.y > CITY.zenith.pad - 2]]) {
+      if (here && !this.run && !this.flags[key]) { this.flags[key] = true; if (!this.flags.photo) this.tipTill = this.clock + 9; }
+    }
     if (k.mode === 'ground' && k.pos.y > CITY.zenith.pad - 2 && Math.hypot(k.pos.x, k.pos.z) < 30) this.once('pad');
     if (k.speed * 3.6 > 400) this.once('fast');
     // first visit to a district: maybe a word from the radio
@@ -298,7 +306,8 @@ export class Game {
         if (Math.hypot(k.pos.x - r.start.x, k.pos.z - r.start.z) < 12 && Math.abs(k.pos.y - r.start.y) < 10) this.nearRun = i;
       });
     }
-    this.hud.prompt(this.nearRun !== null ? `<span class="key">${this.touch ? 'TAP' : 'ENTER'}</span>開始<span class="zh">${this.runs[this.nearRun].zh}</span>START ${this.runs[this.nearRun].en}` : null);
+    this.hud.prompt(this.nearRun !== null ? `<span class="key">${this.touch ? 'TAP' : 'ENTER'}</span>開始<span class="zh">${this.runs[this.nearRun].zh}</span>START ${this.runs[this.nearRun].en}`
+      : this.clock < this.tipTill && !this.run ? `<span class="key">${this.touch ? 'TAP' : 'P'}</span>影相<span class="zh">此刻</span>TAKE A PHOTO` : null);
   }
 
   updateHud(dt, c) {

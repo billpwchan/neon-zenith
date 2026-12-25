@@ -4,7 +4,7 @@ import { U, loadTex, loadArray, fullPictures } from './core/shared.js';
 import { createPost } from './core/post.js';
 import { Governor } from './core/governor.js';
 import { sorry } from './core/sorry.js';
-import { generateCity, CITY } from './city/layout.js';
+import { generateCity, districtSeedAt, CITY } from './city/layout.js';
 import { buildLightmap } from './city/lightmap.js';
 import { createBuildings } from './city/buildings.js';
 import FAC from './city/facades.json';
@@ -22,8 +22,9 @@ import { createProps } from './city/props.js';
 import { createZenith } from './city/zenith.js';
 import './ui/base.css';
 import './ui/ui.css';
-import { Hud } from './ui/hud.js';
+import { Hud, fmtTime } from './ui/hud.js';
 import { Screens } from './ui/screens.js';
+import { Photo } from './ui/photo.js';
 import { drawCityMap } from './ui/citymap.js';
 import { createTouch, isTouch } from './ui/touch.js';
 import { Sound } from './audio/audio.js';
@@ -44,6 +45,8 @@ import { Traffic, TRAFFIC_FILES } from './life/traffic.js';
 import { SkyTraffic } from './life/skytraffic.js';
 
 const params = new URLSearchParams(location.search);
+// billpwchan.art only: that a photograph was taken or a time was sent on, and nothing about who or what
+const said = (step) => { if (/\.billpwchan\.art$/.test(location.hostname) && !navigator.webdriver) navigator.sendBeacon?.(`/visit?e=at&step=${step}`); };
 
 const DEFAULTS = { quality: 'auto', rain: 1, volume: 0.8, music: 0.6, fov: 60, hud: 1, shake: 1 };
 function loadSettings() {
@@ -102,17 +105,21 @@ async function boot() {
   const mapImage = drawCityMap(city);
   const hud = new Hud(ui, mapImage);
   const bare = params.has('cam') || params.has('fly'); // a camera for making pictures: no title
+  // ?run=1&t=72.34: a link from somebody who drove run 1 in that time
+  const rt = parseFloat(params.get('t'));
+  const rival = runs[params.get('run')] && rt > 3 && rt < 3600 ? { i: +params.get('run'), t: rt } : null;
   let game, live = false, chosen = null; // live: the shaders are ready too, not only the city
   const play = (label, begin) => { if (live) begin(); else { chosen = begin; screens.queue(label); } };
   screens = new Screens(ui, {
     settings, runs: book, mapImage,
     onStart: () => play('出發 FREE RIDE', () => game.startFree()),
     onResume: () => (live ? game.pauseToggle() : screens.closePause()),
-    onRun: (i) => play(`${runs[i].zh} ${runs[i].en}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
+    onRun: (i) => play(`${runs[i].zh} ${runs[i].en}${rival?.i === i ? ` · 對手 TO BEAT ${fmtTime(rival.t)}` : ''}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
     onReset: () => game?.reset(),
     onEndRun: () => game?.endRun(),
     onWaypoint: (x, z) => game?.setWaypoint(x, z),
     onUi: () => { sound.start(); sound.ui(); },
+    onSaid: said,
     onSetting: (k) => (game ? applySetting(k) : keepSettings()),
   });
   const keepSettings = () => { try { localStorage.setItem('nz.settings', JSON.stringify(settings)); } catch {} };
@@ -233,7 +240,7 @@ async function boot() {
     if (k === 'hud' || k === 'all') { hud.show(!!settings.hud && game && game.state !== 'title'); }
     if (k === 'shake' || k === 'all') rig.shakeScale = settings.shake;
   }
-  game = new Game({ city, kite, rig, camera, input, hud, screens, sound, visuals, runs, book, shards, settings, attract, traffic, skyTraffic: sky2, touch });
+  game = new Game({ city, kite, rig, camera, input, hud, screens, sound, visuals, runs, book, shards, settings, attract, traffic, skyTraffic: sky2, touch, rival });
   applySetting('all');
 
   const fly = new FlyCam(camera, canvas);
@@ -243,11 +250,45 @@ async function boot() {
     const [x, y, z, yaw, pitch] = cam.split(',').map(Number);
     fly.set(x, y, z, yaw, pitch);
   }
-  const car = params.get('car');
-  if (car) {
-    const [x, y, z, yaw] = car.split(',').map(Number);
-    kite.place(x, y, z, yaw);
+  // ?car=x,y,z,yaw: the car stands where a photograph was taken
+  const car = (params.get('car') || '').split(',').map(Number);
+  if (car.length === 4 && car.every(Number.isFinite)) {
+    kite.place(THREE.MathUtils.clamp(car[0], -2600, 2600), THREE.MathUtils.clamp(car[1], 0, 1800), THREE.MathUtils.clamp(car[2], -2600, 2600), car[3]);
+    kite.collide();
   }
+
+  // a print is one frame of the loop drawn at its own size, whatever the governor has the screen at: the passes draw
+  // once per animation frame, so a second picture inside the same frame would be the first one stretched
+  let print = null;
+  const takePhoto = (edge) => new Promise((give) => { print = { edge, give }; });
+  const printSize = () => {
+    const long = Math.max(innerWidth, innerHeight);
+    Object.assign(print, { scale: gov.scale, ratio: renderer.getPixelRatio() });
+    if (print.edge / long > print.ratio * 1.05) renderer.setPixelRatio(Math.min(3, print.edge / long));
+    post.setScale(1);
+  };
+  const printCopy = () => {
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = canvas.height;
+    c.getContext('2d').drawImage(canvas, 0, 0);
+    print.give(c);
+    print.done = true;
+  };
+  const printOver = () => {
+    if (renderer.getPixelRatio() !== print.ratio) renderer.setPixelRatio(print.ratio);
+    post.setScale(print.scale);
+    gov.reset();
+    print = null;
+  };
+  const photo = new Photo(ui, {
+    rig, kite, take: takePhoto,
+    place: () => ({ ...districtSeedAt(kite.pos.x, kite.pos.z), alt: Math.max(0, Math.round(kite.pos.y)) }),
+    onOpen: () => { screens.open = 'photo'; hud.show(false); sound.ui(); },
+    onClose: () => { screens.open = null; hud.show(!!settings.hud); sound.ui(); },
+    onTake: () => { sound.shutter(); if (!game.flags.photo) { game.flags.photo = true; said('photo'); } },
+  });
+  screens.cb.onPhoto = () => game.action('photo');
+  game.photo = photo;
 
   facadeKit.update(camera.position, true);
   shopKit.list(U.kitCenter.value);
@@ -355,8 +396,11 @@ async function boot() {
     cullChunks(scene, camera.position);
     clouds.update(camera);
     if (probed) probe.update(renderer, scene, kite.model.position, [kite.model, rain.group], 2);
+    if (print?.done) printOver();
+    if (print) printSize();
     ground.updateReflection(renderer, scene, camera);
     post.render();
+    if (print) printCopy();
   }
   renderer.setAnimationLoop(frame);
 

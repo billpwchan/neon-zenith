@@ -12,7 +12,7 @@ export function createTouch(root, input) {
         <div class="tbtn" data-k="up">UP</div><div class="tbtn" data-k="boost">BOOST</div>
         <div class="tbtn" data-k="down">DOWN</div><div class="tbtn" data-k="cam">CAM</div>
       </div>
-      <div class="tmenu"><div class="tbtn" data-k="map">MAP</div><div class="tbtn" data-k="menu">☰</div></div>
+      <div class="tmenu"><div class="tbtn zh" data-k="photo">影</div><div class="tbtn" data-k="map">MAP</div><div class="tbtn" data-k="menu">☰</div></div>
     </div>`);
   const el = root.querySelector('#touch');
   const stick = el.querySelector('.stick'), knob = stick.querySelector('i');
@@ -53,6 +53,7 @@ export function createTouch(root, input) {
       else if (k === 'boost') t.boost = true;
       else if (k === 'cam') input.queue.push('camera');
       else if (k === 'map') input.queue.push('map');
+      else if (k === 'photo') input.queue.push('photo');
       else if (k === 'menu') input.queue.push('pause');
     });
     const up = () => {

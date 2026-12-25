@@ -36,7 +36,7 @@ export class Hud {
           <div class="h-unit">KM/H</div>
         </div>
         <div class="h-shards"><span class="gem"></span>SHARDS <span class="zh">晶片</span><b>0/0</b></div>
-        <div class="h-run hidden"><div class="rn"><span class="zh"></span><span class="en"></span></div><div class="rt">00:00.00</div><div class="rg">GATE <b>0/0</b></div><div class="rd"></div></div>
+        <div class="h-run hidden"><div class="rn"><span class="zh"></span><span class="en"></span></div><div class="rt">00:00.00</div><div class="rg">GATE <b>0/0</b></div><div class="rv"></div><div class="rd"></div></div>
         <div class="h-toast"></div>
         <div class="h-count hidden"></div>
         <div class="h-radio"></div>
@@ -61,7 +61,7 @@ export class Hud {
     }
     q('.h-speed svg').insertAdjacentHTML('afterbegin', ticks);
     this.shards = q('.h-shards b');
-    this.run = q('.h-run'); this.runZh = q('.h-run .rn .zh'); this.runEn = q('.h-run .rn .en'); this.runT = q('.h-run .rt'); this.runG = q('.h-run .rg b'); this.runD = q('.h-run .rd');
+    this.run = q('.h-run'); this.runZh = q('.h-run .rn .zh'); this.runEn = q('.h-run .rn .en'); this.runT = q('.h-run .rt'); this.runG = q('.h-run .rg b'); this.runD = q('.h-run .rd'); this.runV = q('.h-run .rv');
     this.toasts = q('.h-toast');
     this.count = q('.h-count');
     this.radioEl = q('.h-radio');
@@ -77,7 +77,7 @@ export class Hud {
   show(on) { this.el.classList.toggle('off', !on); }
 
   setHints(touch) {
-    const items = touch ? [] : [['W S', '油門 THRUST'], ['A D', '轉向 STEER'], ['SPACE C', '升降 LIFT'], ['SHIFT', '加速 BOOST'], ['V', '鏡頭 CAMERA'], ['M', '地圖 MAP'], ['ESC', '選單 MENU']];
+    const items = touch ? [] : [['W S', '油門 THRUST'], ['A D', '轉向 STEER'], ['SPACE C', '升降 LIFT'], ['SHIFT', '加速 BOOST'], ['V', '鏡頭 CAMERA'], ['M', '地圖 MAP'], ['P', '影相 PHOTO'], ['ESC', '選單 MENU']];
     this.hints.innerHTML = items.map(([k, t]) => `<span><span class="key">${k}</span>${t}</span>`).join('');
     this.hints.classList.remove('fade');
     clearTimeout(this.hintTimer);
@@ -126,11 +126,12 @@ export class Hud {
     this.hitT = Math.min(1, Math.max(this.hitT, strength));
   }
 
-  setRun(run) {
+  setRun(run, rival = null) {
     this.run.classList.toggle('hidden', !run);
     if (!run) return;
     this.runZh.textContent = run.zh;
     this.runEn.textContent = run.en;
+    this.runV.innerHTML = rival ? `<span class="zh">對手</span>TO BEAT <b>${fmtTime(rival)}</b>` : '';
   }
 
   updateRun(time, gate, total, delta) {

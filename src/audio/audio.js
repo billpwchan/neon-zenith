@@ -314,6 +314,14 @@ export class Sound {
     this.voice('sine', 1760, this.ctx.currentTime, 0.05, 0.04, { attack: 0.002, cutoff: 9000, dest: this.sfx });
   }
 
+  // two leaves of a shutter
+  shutter() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.voice('square', 2100, t, 0.03, 0.05, { attack: 0.001, cutoff: 5200, dest: this.sfx });
+    this.voice('square', 1300, t + 0.07, 0.04, 0.05, { attack: 0.001, cutoff: 3600, dest: this.sfx });
+  }
+
   beep(high) {
     if (!this.ctx) return;
     this.voice('square', high ? 1320 : 660, this.ctx.currentTime, high ? 0.5 : 0.18, 0.05, { attack: 0.003, cutoff: 3000, dest: this.sfx });
