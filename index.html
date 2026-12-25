@@ -157,6 +157,10 @@
       addEventListener('error', function (e) { note(e.message || (e.target && e.target.src) || 'error'); }, true);
       addEventListener('unhandledrejection', function (e) { var r = e.reason; note(r && (r.message || (r.target && (r.target.src || r.target.url || r.type)) || r)); });
       send('start');
+      /* a phone may end the page without a word when it asks for too much memory: how far it came is said on the way */
+      if (matchMedia('(pointer: coarse)').matches && window.PerformanceObserver) new PerformanceObserver(function (l) {
+        l.getEntries().forEach(function (m) { if (/^(down|built|ready|warm)$/.test(m.name)) send('at', '&step=' + m.name); });
+      }).observe({ type: 'mark' });
       /* frames over ten seconds in the scene, once it has had five to settle */
       var tick = function (t) {
         var i = performance.getEntriesByName('in')[0];

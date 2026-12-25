@@ -1,9 +1,11 @@
 // Lighter files for phones and slow lines, made while the site is built and never committed: the relief and roughness
 // maps of the street and its props at half size. Colour maps stay whole, they are small already. A .ktx2 holds its own
 // half-size version (its second mip level), so nothing is encoded again: the largest level is cut off the end of the
-// file and the header says so.
+// file and the header says so. The .webp pictures go to the graphics card unpacked, 90 MB for the signs alone, and a phone
+// ends a page that asks for too much: for phones there is a half-size copy of each.
 import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import sharp from 'sharp';
 
 const ZSTD = 2; // how the relief and roughness maps are packed; colour is ETC1S
 
@@ -47,22 +49,36 @@ export function slimGlb(b) {
   return Buffer.concat([head, chunk(text.length, 0x4e4f534a), text, chunk(length, 0x004e4942), ...out]);
 }
 
+// four pixels into one. Colour is averaged as light, or thin neon on a dark wall would come out dim
+const LIGHT = Float64Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+const code = (l) => 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055);
+export async function halve(file, colour) {
+  const { data, info: { width: w, height: h, channels: n } } = await sharp(file).raw().toBuffer({ resolveWithObject: true });
+  const W = w >> 1, H = h >> 1, out = Buffer.alloc(W * H * n);
+  for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < n; c++, o++) {
+    const i = (y * 2 * w + x * 2) * n + c, a = data[i], b = data[i + n], d = data[i + w * n], e = data[i + w * n + n];
+    out[o] = colour && c < 3 ? Math.round(code((LIGHT[a] + LIGHT[b] + LIGHT[d] + LIGHT[e]) / 4)) : (a + b + d + e + 2) >> 2;
+  }
+  return sharp(out, { raw: { width: W, height: H, channels: n } }).webp({ quality: 90, effort: 5, smartSubsample: true, exact: true }).toBuffer();
+}
+
 export function slim() {
   let dist;
   return {
     name: 'slim',
     config: (_, { command }) => ({ define: { __SLIM__: JSON.stringify(command === 'build') } }),
     configResolved(c) { dist = c.build.outDir; },
-    closeBundle() {
-      const put = (path, make) => {
+    async closeBundle() {
+      const put = async (path, make) => {
         const from = join('public', path), to = join(dist, path.replace(/\.(\w+)$/, '.s.$1')), { atime, mtime } = statSync(from);
-        const data = make(readFileSync(from));
+        const data = await make(readFileSync(from));
         if (!data) throw new Error(`${path} has no lighter copy`);
         writeFileSync(to, data);
         utimesSync(to, atime, mtime); // an unchanged file stays unchanged from one release to the next
       };
-      put('district/props.glb', slimGlb);
-      for (const f of readdirSync('public/district/ph')) if (/^[^.].*_arm\.ktx2$/.test(f)) put(`district/ph/${f}`, slimKtx);
+      await put('district/props.glb', slimGlb);
+      for (const f of readdirSync('public/district/ph')) if (/^[^.].*_(arm|nor_1k)\.ktx2$/.test(f)) await put(`district/ph/${f}`, slimKtx);
+      await Promise.all(readdirSync('public/tex').filter((f) => /^[^.].*\.webp$/.test(f)).map((f) => put(`tex/${f}`, (b) => halve(b, /albedo|signs/.test(f)))));
     },
   };
 }

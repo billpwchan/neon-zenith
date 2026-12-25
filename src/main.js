@@ -145,6 +145,7 @@ async function boot() {
   const later = ['/models/kite.glb', ...TRAFFIC_FILES].map((u) => fetch(u).then((r) => r.arrayBuffer()).catch(() => null));
   const [tex, kits, shopKitData, districtData] = await Promise.all([loadTextures(), loadFacadeKits(), loadShopKit(), loadDistrict(renderer, { glb: buffer }), ...later]);
   unwatch();
+  performance.mark('down');
   scene.environment = tex.env;
   scene.environmentIntensity = 0.1;
   scene.environmentRotation.y = 1.2;
@@ -306,6 +307,7 @@ async function boot() {
   await compile(post.scenePass.renderTarget, camera, 2, LANES);
   const mirror = () => compile(ground.reflRT, ground.mirrorCam, 0, LANES);
   if (performance.now() - began < 3000) { await mirror(); ground.shine(-1500); }
+  performance.mark('built');
   await progress(0.95, 'IGNITION · 點火');
   everything(() => { ground.updateReflection(renderer, scene, camera); post.render(); });
   district.update(camera);

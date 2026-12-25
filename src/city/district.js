@@ -12,7 +12,7 @@ import {
   normalize, cameraPosition, min, Fn, lights, normalView, positionViewDirection, positionView, normalGeometry,
   transformNormalToView, negateOnBackSide,
 } from 'three/tsl';
-import { noiseTex } from '../core/shared.js';
+import { noiseTex, handOver, LIGHT } from '../core/shared.js';
 import { own, ownMap } from '../core/look.js';
 import { iPR, instancePosition, rotY } from './instancing.js';
 import { hash12 } from '../tsl/util.js';
@@ -36,8 +36,8 @@ function unpacked(t) {
   plain.needsUpdate = true;
   return plain;
 }
-const lightMap = (t) => { t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; };
-const tiled = (t, k) => { if (k !== 'diff') t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+const lightMap = (t) => { handOver(t); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; };
+const tiled = (t, k) => { handOver(t); if (k !== 'diff') t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 
 // The full surfaces, one at a time behind the running city: each takes the lighter map's place wherever that
 // is read. Same format, so no shader is built again. The 4K light map only where the chip takes it compressed (unpacked it
@@ -58,7 +58,8 @@ export async function sharpen({ lm, ph }) {
 }
 // `glb` is the street itself, fetched by the caller (core/line.js times the line with it)
 export async function loadDistrict(renderer, { glb }) {
-  ktx2 ??= new KTX2Loader().detectSupport(renderer);
+  // each of the loader's workers grows to 70 MB and keeps it: a phone gets two in place of four, and none once all is here
+  ktx2 ??= new KTX2Loader().setWorkerLimit(LIGHT ? 2 : 4).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
   const [scene, props, lm, ground] = await Promise.all([
     glb.then((b) => gltf.parseAsync(b, '/district/')),
@@ -71,9 +72,11 @@ export async function loadDistrict(renderer, { glb }) {
   scene.scene.traverse((o) => { if (o.isMesh && o.material.userData.nz_tex) ids.add(o.material.userData.nz_tex); });
   const ph = {};
   await Promise.all([...ids].map(async (id) => {
-    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${k === 'arm' ? CUT : '_1k'}.ktx2`).then((t) => tiled(t, k))));
+    const [diff, nor, arm] = await Promise.all(['diff', 'nor', 'arm'].map((k) => ktx2.loadAsync(`/district/ph/${id}_${k}${k === 'arm' ? CUT : k === 'nor' && LIGHT ? '_1k.s' : '_1k'}.ktx2`).then((t) => tiled(t, k))));
     ph[id] = { diff, nor, arm };
   }));
+  props.scene.traverse((o) => { for (const t of Object.values(o.material ?? {})) if (t?.isCompressedTexture) handOver(t); });
+  if (LIGHT) ktx2.dispose();
   return { scene: scene.scene, props: props.scene, lm, ground, ph };
 }
 

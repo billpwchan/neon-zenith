@@ -10,7 +10,7 @@ import { toFloatGeometry } from '../vehicle/model.js';
 import VEH from './vehicles.json';
 import { useInstancing } from '../city/instancing.js';
 import { own, ownMap } from '../core/look.js';
-import { U } from '../core/shared.js';
+import { U, lighten } from '../core/shared.js';
 import { streetLight } from '../city/lightmap.js';
 import { mulberry32 } from '../core/rng.js';
 import { footprintVsBox } from '../vehicle/kite.js';
@@ -186,6 +186,7 @@ export class Traffic {
     const counts = TYPES.map((_, i) => this.cars.filter((c) => c.type === i).length);
     this.meshes = await Promise.all(TYPES.map(async (type, ti) => {
       const gltf = await loader.loadAsync(TRAFFIC_FILES[ti]);
+      await lighten(gltf.scene);
       gltf.scene.updateMatrixWorld(true);
       const lods = [];
       for (const [k, near] of [['lod0', true], ['lod1', false]]) {

@@ -78,9 +78,37 @@ export const noiseTex = makeNoiseTexture(256);
 export const noise = (uvNode) => texture(noiseTex, uvNode);
 
 const loader = new THREE.TextureLoader();
+// A phone shows a third of the pixels and has a fraction of the memory: at full size the city asked for 1.5 GB, and the
+// system ended the page while it was loading. Its pictures are the half-size copies (scripts/slim.mjs)
+export const LIGHT = __SLIM__ && matchMedia('(pointer: coarse)').matches;
+const lighter = (url) => (LIGHT ? url.replace(/\.webp$/, '.s.webp') : url);
+// what the graphics card has taken need not stay in the page as well: 200 MB of it
+const NONE = new Uint8Array(0);
+export function handOver(t) {
+  t.onUpdate = () => {
+    t.onUpdate = null;
+    if (t.image?.data) t.image.data = NONE;
+    for (const m of t.mipmaps ?? []) m.data = NONE;
+  };
+  return t;
+}
+// half size for pictures that travel inside a model
+export async function lighten(root) {
+  if (!LIGHT) return;
+  const maps = new Set();
+  root.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const t of Object.values(m)) if (t?.isTexture && t.image instanceof ImageBitmap) maps.add(t); });
+  const done = new Map(); // several textures may share a picture
+  await Promise.all([...maps].map(async (t) => {
+    const full = t.image;
+    if (!done.has(full)) done.set(full, createImageBitmap(full, { resizeWidth: full.width >> 1, resizeHeight: full.height >> 1, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => full));
+    t.image = await done.get(full);
+  }));
+  for (const [full, half] of done) if ((await half) !== full) full.close();
+}
+
 export function loadTex(url, { srgb = false, repeat = true, aniso = 8 } = {}) {
   return new Promise((resolve, reject) => {
-    loader.load(url, (t) => {
+    loader.load(lighter(url), (t) => {
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = aniso;
@@ -91,7 +119,8 @@ export function loadTex(url, { srgb = false, repeat = true, aniso = 8 } = {}) {
 
 // a vertical strip of square layers -> texture array (RGB data only; see assets-src/facades.mjs)
 export async function loadArray(url, size, { srgb = false, aniso = 8 } = {}) {
-  const blob = await (await fetch(url)).blob();
+  if (LIGHT) size /= 2;
+  const blob = await (await fetch(lighter(url))).blob();
   const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const cv = new OffscreenCanvas(bmp.width, bmp.height);
   const ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -107,5 +136,5 @@ export async function loadArray(url, size, { srgb = false, aniso = 8 } = {}) {
   t.anisotropy = aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
-  return t;
+  return handOver(t);
 }
