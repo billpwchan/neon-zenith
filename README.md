@@ -129,7 +129,7 @@ npm install
 npm run dev          # http://127.0.0.1:5200
 ```
 
-This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. About 50 MB comes down before the game starts; on a fast line the full-resolution maps follow in the background. It is all cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
+This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. About 50 MB comes down before the game starts, or 34 MB on a slow line, where the full-size pictures follow while you look around; on a fast one the 4K maps do. It is all cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
 
 ### Browser support
 
