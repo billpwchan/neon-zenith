@@ -95,6 +95,7 @@ async function loadTextures() {
 }
 
 async function boot() {
+  if (window.__soft) return; // index.html plays a film instead (public/film/soft.js)
   // The menu comes first and works at once, over a film of the city; the city itself comes down behind it. What is
   // chosen meanwhile is kept and starts by itself.
   const settings = loadSettings();

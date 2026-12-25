@@ -217,6 +217,21 @@
       <div class="lt"><b>NEON ZENITH</b> · 霓虹天頂</div><div class="bar"><i></i></div><div class="st">BOOTING</div>
       <a class="src" href="https://github.com/billpwchan/neon-zenith" target="_blank" rel="noopener"><span class="zh">源碼</span>OPEN SOURCE ON GITHUB ★</a><br />
       <a class="src more" href="https://billpwchan.art/?ref=w-zenith" target="_blank" rel="noopener"><span class="zh">其他世界</span>OTHER WORLDS</a></div></div></div>
+    <script>
+    /* No graphics card at work (acceleration switched off, a remote desktop, a site's checking robot): the scene would stand
+       still for minutes, so a film of it plays instead. ?live goes in all the same. */
+    (function () {
+      if (/[?&]live\b/.test(location.search)) return;
+      try {
+        var g = document.createElement('canvas').getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info');
+        if (/swiftshader|llvmpipe|basic render|software/i.test(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER))) {
+          window.__soft = true;
+          var s = document.createElement('script'); s.src = '/film/soft.js'; document.head.appendChild(s);
+        }
+        (g.getExtension('WEBGL_lose_context') || { loseContext: function () {} }).loseContext();
+      } catch (e) { /* no WebGL2 at all: the scene says so itself */ }
+    })();
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
