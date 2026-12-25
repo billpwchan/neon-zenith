@@ -91,9 +91,6 @@ async function loadTextures() {
 }
 
 async function boot() {
-  // pictures come through image elements, which the script in index.html cannot send down the faster line as it does fetch
-  const straight = await window.__straight;
-  if (straight) THREE.DefaultLoadingManager.setURLModifier((u) => (/^(data|blob):/.test(u) ? u : new URL(u, location.href).href.replace(location.origin, straight)));
   // The menu comes first and works at once, over a film of the city; the city itself comes down behind it. What is
   // chosen meanwhile is kept and starts by itself.
   const settings = loadSettings();
