@@ -1,0 +1,32 @@
+name: compile times on Windows
+
+# by hand only: where Direct3D spends its time before the first picture
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: page to open
+        default: https://zenith.billpwchan.art/?ref=selftest
+      flags:
+        description: more Chrome flags
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
+      - run: node scripts/compile-times.mjs "$env:URL"
+        env:
+          URL: ${{ inputs.url }}
+          FLAGS: ${{ inputs.flags }}
