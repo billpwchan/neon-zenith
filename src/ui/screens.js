@@ -2,6 +2,7 @@
 import { MAP, toMap, districtLabels } from './citymap.js';
 import { fmtTime } from './hud.js';
 import { CITY } from '../city/layout.js';
+import { isTouch } from './touch.js';
 
 const CONTROLS = [
   ['油門 / 剎車 Thrust / brake', 'W / S'],
@@ -17,6 +18,17 @@ const CONTROLS = [
   ['電台 Radio on/off', 'B'],
   ['選單 Menu', 'ESC'],
   ['手掣 Gamepad', 'RT/LT · L-stick · R-stick lift · RB boost'],
+];
+
+const TOUCH = [
+  ['油門 / 剎車 Thrust / brake', '搖桿 stick ↕'],
+  ['轉向 Steer', '搖桿 stick ↔'],
+  ['上升 / 下降 Climb / descend', 'UP · DOWN'],
+  ['加速 Boost', 'BOOST'],
+  ['漂移 Drift', 'BOOST + 急轉 turn'],
+  ['鏡頭 Camera', 'CAM'],
+  ['地圖 Map', 'MAP'],
+  ['選單 Menu', '☰'],
 ];
 
 const REPO = 'https://github.com/billpwchan/neon-zenith';
@@ -59,7 +71,7 @@ export class Screens {
             <button class="btn" data-act="credits"><span class="zh">鳴謝</span>CREDITS</button>
             <a class="btn ghost" href="${REPO}" target="_blank" rel="noopener"><span class="zh">源碼</span>GITHUB ★</a>
           </div>
-          <div class="t-press">PRESS ENTER</div>
+          ${isTouch() ? '' : '<div class="t-press">PRESS ENTER</div>'}
           <div class="t-wait"><div class="bar"><i></i></div><span class="st"></span></div>
         </div>
         <div class="t-foot">WEBGPU · THREE.JS · LIT IN BLENDER CYCLES<br>POLY HAVEN CC0 · MODELS CC BY · FONTS OFL</div>
@@ -184,7 +196,7 @@ export class Screens {
     let body = '';
     if (tab === 'menu') {
       body = `<div class="runs">
-        <div class="runc" data-act="resume"><div class="ix">▶</div><div class="nm"><span class="zh">繼續</span><small>RESUME · ESC</small></div><div></div></div>
+        <div class="runc" data-act="resume"><div class="ix">▶</div><div class="nm"><span class="zh">繼續</span><small>RESUME${isTouch() ? '' : ' · ESC'}</small></div><div></div></div>
         ${this.inRun
           ? `<div class="runc" data-act="reset"><div class="ix">↺</div><div class="nm"><span class="zh">重新開始</span><small>RESTART RUN · R</small></div><div></div></div>
         <div class="runc" data-act="endrun"><div class="ix">×</div><div class="nm"><span class="zh">結束賽道</span><small>END RUN</small></div><div></div></div>`
@@ -211,7 +223,7 @@ export class Screens {
         <p>Textures, air-conditioners, crates and bags: Poly Haven, CC0. Distant office facades: ambientCG, CC0. Fonts: Chiron Hei HK, Chiron Sung HK, Oxanium, JetBrains Mono, Monoton, Tilt Neon, Neonderthaw, LXGW WenKai TC, Noto Serif TC, under the SIL Open Font License. The models were re-exported and compressed for the web, and the building models sliced and rendered into facades; <a href="${REPO}/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a> has the details. Licences: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://openfontlicense.org" target="_blank" rel="noopener">SIL OFL 1.1</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>.</p>
         <p class="src"><span class="zh">源碼</span>Neon Zenith is open source under the MIT licence: <a href="${REPO}" target="_blank" rel="noopener">github.com/billpwchan/neon-zenith</a> ★</p></div>`;
     } else {
-      body = `<div class="ctl">${CONTROLS.map(([a, k]) => `<div><span>${a}</span><span>${k}</span></div>`).join('')}</div>`;
+      body = `<div class="ctl">${(isTouch() ? TOUCH : CONTROLS).map(([a, k]) => `<div><span>${a}</span><span>${k}</span></div>`).join('')}</div>`;
     }
     this.pauseSheet.innerHTML = `<h2><span class="zh">選單</span>NEON ZENITH</h2>${tabs}${body}`;
     this.pauseSheet.querySelectorAll('input[type=range]').forEach((inp) => {

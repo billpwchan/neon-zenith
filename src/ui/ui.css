@@ -292,7 +292,15 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; background: v
   .h-compass canvas { display: block; width: 300px; }
   .h-district .zh { display: inline; margin: 0 10px 0 0; }
   .h-alt { top: auto; bottom: 14px; left: 192px; transform: scale(0.55); transform-origin: left bottom; }
-  .h-speed { transform: scale(0.6); bottom: 168px; }
+  .h-speed { transform: scale(0.6); right: 186px; bottom: 22px; }
+  .t-wrap { bottom: 18px; }
+  .t-zh { font-size: min(17vh, 9vw); }
+  .t-en { font-size: 14px; margin: 10px 0 6px; }
+  .t-tag { font-size: 12px; line-height: 1.55; max-width: 62vw; }
+  .t-menu { margin-top: 14px; gap: 8px; }
+  .t-menu .btn { padding: 8px 13px 7px; }
+  .t-foot { left: auto; }
+  .t-wait { margin-top: 12px; }
   .h-run { top: 136px; left: var(--gutter); right: auto; transform: scale(0.7); transform-origin: left top; }
   .h-prompt { bottom: calc(var(--gutter) + 30px); }
 }

@@ -213,7 +213,6 @@ async function boot() {
   scene.add(visuals.group);
   const lightning = new Lightning((d) => sound.thunder(d));
   const touch = isTouch();
-  if (touch) ui.classList.add('touch');
   hud.onPrompt = () => input.queue.push('confirm');
   const touchUi = createTouch(ui, input);
   const fade = ui.querySelector('#fade');
@@ -371,6 +370,7 @@ async function boot() {
   screens.arrived();
   input.queue.length = 0;
   if (touch) touchUi.show(true);
+  else addEventListener('touchstart', () => { game.touch = true; hud.setHints(true); touchUi.show(true); }, { once: true, passive: true });
   if (fly.enabled) hud.show(false);
   else if (chosen) chosen();
   else game.title();

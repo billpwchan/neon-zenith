@@ -1,6 +1,7 @@
 // Touch: a stick for throttle and steering on the left, climb/descend and boost on the right, menu buttons top right.
+// A laptop whose screen takes touches has a keyboard first: it gets these once a finger is really used (main.js)
 export function isTouch() {
-  return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  return matchMedia('(pointer: coarse)').matches;
 }
 
 export function createTouch(root, input) {
