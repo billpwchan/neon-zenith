@@ -10,12 +10,12 @@ const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 page.on('pageerror', (e) => console.log('error', e.message.slice(0, 200)));
 await page.addInitScript(() => {
   const P = WebGL2RenderingContext.prototype, link = P.linkProgram, source = P.shaderSource, attach = P.attachShader, ask = P.getProgramParameter;
-  const names = new WeakMap(), sizes = new WeakMap(), list = (window.__programs = []), open = new Set();
-  P.shaderSource = function (s, text) { names.set(s, /#define SHADER_NAME (\S+)/.exec(text)?.[1]); sizes.set(s, text.length); return source.call(this, s, text); };
-  P.attachShader = function (p, s) { names.set(p, names.get(s) || names.get(p)); sizes.set(p, (sizes.get(p) || 0) + (sizes.get(s) || 0)); return attach.call(this, p, s); };
+  const names = new WeakMap(), sizes = new WeakMap(), codes = new WeakMap(), list = (window.__programs = []), open = new Set();
+  P.shaderSource = function (s, text) { names.set(s, /#define SHADER_NAME (\S+)/.exec(text)?.[1]); sizes.set(s, text.length); codes.set(s, text); return source.call(this, s, text); };
+  P.attachShader = function (p, s) { names.set(p, names.get(s) || names.get(p)); sizes.set(p, (sizes.get(p) || 0) + (sizes.get(s) || 0)); codes.set(p, (codes.get(p) || '') + (codes.get(s) || '')); return attach.call(this, p, s); };
   P.linkProgram = function (p) {
     link.call(this, p);
-    const r = { name: names.get(p) || '?', kb: Math.round(sizes.get(p) / 1024), from: performance.now(), to: 0 };
+    const r = { name: names.get(p) || '?', kb: Math.round(sizes.get(p) / 1024), from: performance.now(), to: 0, code: codes.get(p) };
     list.push(r); open.add([this, p, r]);
   };
   // a program asked for its state before it is done holds the page until it is: that counts as its end
@@ -29,7 +29,6 @@ await page.addInitScript(() => {
   window.__busy = [];
   new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__busy.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
   if (!window.GPUDevice) return;
-  const codes = new WeakMap();
   const D = GPUDevice.prototype, shader = D.createShaderModule;
   D.createShaderModule = function (d) { const m = shader.call(this, d); sizes.set(m, d.code.length); codes.set(m, d.code); return m; };
   for (const kind of ['Render', 'Compute']) {
