@@ -4,7 +4,7 @@
 import { Rescue } from './rescue.js';
 
 export class Governor {
-  constructor(apply, { min = 0.5, max = 1, start = 1 } = {}) {
+  constructor(apply, { min = 0.5, max = 1, start = 1, lighten = null } = {}) {
     this.apply = apply;
     this.scale = start;
     this.minScale = min;
@@ -19,7 +19,7 @@ export class Governor {
     this.lastProbe = -1e9;
     this.clock = 0;
     this.locked = false;
-    this.rescue = new Rescue(this);
+    this.rescue = new Rescue(this, lighten);
   }
 
   reset(cooldown = 1.5) {

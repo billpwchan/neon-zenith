@@ -62,7 +62,7 @@ const RED = /^(Redpaintcar|RedMetalFlake)$/;
 // neon passing by. The car and the rain are hidden while it renders; the HDR target keeps the signs bright.
 export function createReflectionProbe(size = 128) {
   const rt = new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
-  const cam = new THREE.CubeCamera(0.4, 1600, rt);
+  const cam = new THREE.CubeCamera(0.4, 700, rt);
   for (const c of cam.children) { c.layers.enableAll(); c.layers.disable(LAYER_KIT); }
   let face = 0;
   return {

@@ -40,7 +40,7 @@ export function createProps(city, tex, lightmap) {
     m.metalnessNode = float(0.7);
     m.emissiveNode = lampCol.mul(lens.mul(14).add(part.mul(0.4)));
     group.add(chunkedInstances({
-      items: city.lamps, geometry: geo, material: m, name: 'lamps', maxDist: 700,
+      items: city.lamps, geometry: geo, material: m, name: 'lamps', chunk: 600, maxDist: 700,
       place: (l) => [l.x, 0.18, l.z, Math.atan2(l.ox, l.oz), 1, 1, 1],
       attrs: { aWarm: { size: 1, fn: (l) => (l.warm ? 1 : 0) } },
     }));
@@ -76,7 +76,7 @@ export function createProps(city, tex, lightmap) {
     m.metalnessNode = float(0);
     m.emissiveNode = shopLit.add(spill(positionWorld).mul(wallCol).mul(2.2));
     group.add(chunkedInstances({
-      items: city.shopfronts, geometry: geo, material: m, name: 'shops', layer: LAYER_NOREFL, maxDist: 900,
+      items: city.shopfronts, geometry: geo, material: m, name: 'shops', chunk: 900, layer: LAYER_NOREFL, maxDist: 900,
       place: (s) => [s.x, s.y, s.z, s.rotY, s.w, 3.8, 1],
       attrs: { aShop: { size: 4, fn: (s) => { const f = shopFit(s.seed, s.w); return [s.seed, s.open ? 1 : 0, f.start, f.sum]; } } },
     }));
@@ -96,7 +96,7 @@ export function createProps(city, tex, lightmap) {
     m.metalnessNode = float(0.6);
     m.emissiveNode = vec3(1.0, 0.84, 0.62).mul(spot.mul(under).mul(6)).add(spill(positionWorld).mul(0.12));
     group.add(chunkedInstances({
-      items: city.awnings, geometry: geo, material: m, name: 'awnings', maxDist: 600,
+      items: city.awnings, geometry: geo, material: m, name: 'awnings', chunk: 600, maxDist: 600,
       place: (a) => [a.x, a.y, a.z, a.rotY, a.w, 1, a.depth],
       attrs: { aAwn: { size: 2, fn: (a) => [a.w, a.depth] } },
     }));
@@ -122,7 +122,7 @@ export function createProps(city, tex, lightmap) {
     for (const [type, geo] of Object.entries(parts)) {
       const items = city.roofProps.filter((r) => r.type === type);
       group.add(chunkedInstances({
-        items, geometry: geo, material: m, name: 'roof-' + type, maxDist: 1200,
+        items, geometry: geo, material: m, name: 'roof-' + type, chunk: 900, maxDist: 1200,
         place: (r) => [r.x, r.y, r.z, r.rotY, r.s, r.s, r.s],
         attrs: { aSeed: { size: 1, fn: (r) => (r.x * 0.0137 + r.z * 0.0071) % 1 } },
       }));

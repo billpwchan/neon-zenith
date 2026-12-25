@@ -43,6 +43,7 @@ export function createSigns(city, tex) {
     geometry: box,
     material: m,
     name: 'signs',
+    chunk: 900,
     place: (s) => [s.x, s.y, s.z, s.rotY, s.w, s.h, atlas[s.cell].bare ? 0.04 : s.kind === 'roof' ? 0.35 : 0.22],
     attrs: {
       aCell: { size: 4, fn: (s) => cells[s.cell] },

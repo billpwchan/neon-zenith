@@ -305,6 +305,7 @@ export function createAdScreens(city, atlas) {
     geometry: box,
     material: m,
     name: 'adscreens',
+    chunk: 4000,
     place: (s) => [s.x, s.y, s.z, s.rotY, s.w, s.h, 0.35],
     attrs: {
       aDim: { size: 2, fn: (s) => [s.w, s.h] },

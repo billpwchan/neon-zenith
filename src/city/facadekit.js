@@ -1,8 +1,8 @@
 // Modelled facades for the buildings around the camera. A kit is a real facade (kit_slice.py) cut into
 // bay x floor cells; every wall near U.kitCenter is tiled with them on the same grid its photo facade uses
 // (buildings.js facadeOf), so the windows, curtains and lit rooms carry over when a building changes over.
-// Placement is CPU-side: when the camera has moved a few metres the visible cells are re-listed into one
-// instanced batch per cell and level of detail.
+// Placement is CPU-side: when the camera has moved a few metres or turned a few degrees, the cells in front of it are
+// re-listed into one instanced batch per cell and level of detail.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -14,9 +14,9 @@ import { STYLE, queryBoxes } from './layout.js';
 import { hash12, hash13 } from '../tsl/util.js';
 import { U, noiseTex, loadArray } from '../core/shared.js';
 import { lmUV } from './lightmap.js';
-import { KIT_NEAR } from './buildings.js';
 import { LAYER_KIT } from './ground.js';
 import { toFloatGeometry } from '../vehicle/model.js';
+import { still, stir } from '../core/still.js';
 import FAC from './facades.json';
 import BROWN from './kit_brown.json';
 import PROC from './kit_proc.json';
@@ -24,6 +24,7 @@ import PROC from './kit_proc.json';
 const KITS = [{ name: 'brown', meta: BROWN }, { name: 'proc', meta: PROC }];
 const LOD0 = 70; // full detail inside this; the authored low level of detail beyond
 export const MOVE = 6; // metres the camera travels before the cells are re-listed
+const TURN = Math.cos(THREE.MathUtils.degToRad(7)), SPARE = THREE.MathUtils.degToRad(10); // the same for its turning, and how much wider than the picture the list is
 const NORM = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 export async function loadFacadeKits() {
@@ -122,11 +123,23 @@ export function createFacadeKit(city, kits, facades, lightmap, tex) {
     return new Float32Array(out);
   }
 
-  const last = new THREE.Vector3(0, -1e5, 0);
+  const last = new THREE.Vector3(0, -1e5, 0), aim = new THREE.Vector3(), lastAim = new THREE.Vector3();
+  let half = 0, lastHalf = 0;
+  // whether any of a ball can come into the picture before the next re-list: a cone round the way the camera looks
+  function sees(x, y, z, r) {
+    const dx = x - last.x, dy = y - last.y, dz = z - last.z, d = Math.hypot(dx, dy, dz);
+    if (d < r + 25) return true;
+    return Math.acos(Math.max(-1, Math.min(1, (dx * lastAim.x + dy * lastAim.y + dz * lastAim.z) / d))) < half + Math.asin(r / d);
+  }
   const front = [false, false, false, false];
-  function update(cam, force = false) {
-    if (!force && cam.distanceToSquared(last) < MOVE * MOVE) return false;
+  function update(camera, force = false) {
+    const cam = camera.position;
+    camera.getWorldDirection(aim);
+    half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.hypot(1, camera.aspect)) + SPARE;
+    if (!force && cam.distanceToSquared(last) < MOVE * MOVE && aim.dot(lastAim) > TURN && half < lastHalf + 0.05) { half = lastHalf; return false; }
     last.copy(cam);
+    lastAim.copy(aim);
+    lastHalf = half;
     U.kitCenter.value.copy(cam);
     for (const bt of batches) bt.n = 0;
     for (const T of tiers) {
@@ -134,7 +147,7 @@ export function createFacadeKit(city, kits, facades, lightmap, tex) {
       const dy = Math.max(0, t.y0 - cam.y, cam.y - t.y1);
       const d = Math.hypot(t.x - cam.x, dy, t.z - cam.z);
       // a metre inside the shader's threshold: a stepped-back wall without cells is fine, cells on a full wall are not
-      if (d >= KIT_NEAR - 1) continue;
+      if (d >= U.kitNear.value - 1 || !sees(t.x, (t.y0 + t.y1) / 2, t.z, Math.hypot(t.w, t.y1 - t.y0, t.d) / 2)) continue;
       const recs = T.recs || (T.recs = place(T));
       const list = T.kit.batch[d < LOD0 ? 0 : 1];
       // faces the camera is well behind stay hidden until the next re-list
@@ -145,11 +158,11 @@ export function createFacadeKit(city, kits, facades, lightmap, tex) {
     return true;
   }
 
-  return { group, update, tiers };
+  return { group, update, sees, tiers };
 }
 
 export function makeBatch(src, material) {
-  const mesh = new THREE.Mesh(undefined, material);
+  const mesh = still(new THREE.Mesh(undefined, material));
   mesh.frustumCulled = false;
   mesh.layers.set(LAYER_KIT);
   const bt = { mesh, n: 0, cap: 0, arrays: null };
@@ -180,6 +193,7 @@ export function makeBatch(src, material) {
     const geo = mesh.geometry;
     geo.instanceCount = bt.n;
     mesh.visible = bt.n > 0;
+    stir(mesh);
     for (const k of ['kO', 'kF', 'kB']) {
       const a = geo.attributes[k];
       a.clearUpdateRanges();

@@ -1,27 +1,32 @@
 import * as THREE from 'three/webgpu';
-import { uniform, texture } from 'three/tsl';
+import { uniform, texture, renderGroup } from 'three/tsl';
 import { CITY } from '../city/layout.js';
 import { quickLine, PHONE } from './line.js';
+import { wake } from './still.js';
+
+// kept in the buffer of the pass and written once in it; a plain uniform() is written again for every object
+export const common = (v) => uniform(v).setGroup(renderGroup);
 
 // global uniforms every system reads; written once per frame from main
 export const U = {
-  time: uniform(0),
-  camPos: uniform(new THREE.Vector3()),
-  camVel: uniform(new THREE.Vector3()),
-  flash: uniform(0), // lightning, 0..1
-  flashPos: uniform(new THREE.Vector3()),
-  rain: uniform(1), // rain intensity at the camera, 0..1
-  cloudBase: uniform(CITY.cloudBase),
-  cloudTop: uniform(CITY.cloudTop),
-  inCloud: uniform(0),
-  carPos: uniform(new THREE.Vector3(0, -100, 0)),
-  carFwd: uniform(new THREE.Vector3(0, 0, 1)),
-  carGlow: uniform(new THREE.Color(0.1, 0.8, 1.0)),
-  carHover: uniform(0), // 0 driving, 1 hovering: thrusters point down and light the ground
-  headlights: uniform(1),
-  moonDir: uniform(new THREE.Vector3(-0.35, 0.42, -0.84).normalize()),
+  time: common(0),
+  camPos: common(new THREE.Vector3()),
+  camVel: common(new THREE.Vector3()),
+  flash: common(0), // lightning, 0..1
+  flashPos: common(new THREE.Vector3()),
+  rain: common(1), // rain intensity at the camera, 0..1
+  cloudBase: common(CITY.cloudBase),
+  cloudTop: common(CITY.cloudTop),
+  inCloud: common(0),
+  carPos: common(new THREE.Vector3(0, -100, 0)),
+  carFwd: common(new THREE.Vector3(0, 0, 1)),
+  carGlow: common(new THREE.Color(0.1, 0.8, 1.0)),
+  carHover: common(0), // 0 driving, 1 hovering: thrusters point down and light the ground
+  headlights: common(1),
+  moonDir: common(new THREE.Vector3(-0.35, 0.42, -0.84).normalize()),
   // where the facade kit last chose its detailed buildings; boxes and kit both measure from here
-  kitCenter: uniform(new THREE.Vector3(0, -1e5, 0)),
+  kitCenter: common(new THREE.Vector3(0, -1e5, 0)),
+  kitNear: common(180), // metres round it that wear modelled facades; a slow machine has fewer
 };
 
 // tileable 4-channel value-noise fbm: r coarse, g fine grain, b mid, a vertically stretched streaks
@@ -87,7 +92,7 @@ export async function fullPictures() {
   for (const go of upgrades.splice(0)) { await go().catch(() => {}); await new Promise((r) => setTimeout(r, 200)); }
 }
 // the same texture object with more pixels: three makes a new one on the card when the old one is gone
-function enlarge(t, image) { t.dispose(); t.image = image; t.needsUpdate = true; }
+function enlarge(t, image) { t.dispose(); t.image = image; t.needsUpdate = true; wake(); }
 // what the graphics card has taken need not stay in the page as well: 200 MB of it
 const NONE = new Uint8Array(0);
 export function handOver(t) {

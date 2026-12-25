@@ -11,6 +11,7 @@ import { CITY } from '../city/layout.js';
 import { loft, curve } from '../vehicle/loft.js';
 import { U } from '../core/shared.js';
 import { LAYER_NOREFL } from '../city/ground.js';
+import { still, stir } from '../core/still.js';
 import { mulberry32 } from '../core/rng.js';
 import { footprintVsBox } from '../vehicle/kite.js';
 
@@ -56,9 +57,9 @@ export function craftPos(ln, c, t, out) {
   return out;
 }
 
-function craftGeometry() {
+function craftGeometry(rings = 14, seg = 14) {
   return loft({
-    z0: -2.1, z1: 2.1, rings: 14, seg: 14,
+    z0: -2.1, z1: 2.1, rings, seg,
     halfW: curve([[0, 0.2], [0.15, 0.7], [0.5, 0.85], [0.85, 0.8], [1, 0.55]]),
     yTop: curve([[0, 0.25], [0.3, 0.75], [0.6, 0.85], [1, 0.55]]),
     yMid: curve([[0, 0.2], [1, 0.3]]),
@@ -132,10 +133,32 @@ export class SkyTraffic {
       // far: the whole craft is a lamp
       const dotCol = mix(vec3(1.0, 0.05, 0.05).mul(2.2), vec3(1.0, 0.9, 0.75).mul(3), facing);
       m.emissiveNode = mix(near, dotCol, smoothstep(160, 500, dist)).add(vec3(1, 0.1, 0.1).mul(step(0.5, fract(U.time.add(seed.mul(7)))).mul(step(abs(P.x), 0.1)).mul(step(0.7, P.y)).mul(3)));
-      const mesh = new THREE.Mesh(inst(craftGeometry()), m);
-      mesh.frustumCulled = false;
-      mesh.layers.set(LAYER_NOREFL);
-      this.group.add(mesh);
+      // the full body only on the lanes close by: from 200 m a craft is a few pixels round a lamp. Which lanes are close
+      // is looked at again when the camera has moved on
+      const close = inst(craftGeometry()), away = inst(craftGeometry(5, 8)), last = new THREE.Vector3(0, -1e5, 0);
+      for (const g of [close, away]) for (const [k, a] of [['aL0', L0], ['aL1', L1]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a.slice(), 4).setUsage(THREE.DynamicDrawUsage));
+      this.update = (cam, force = false) => {
+        if (!force && cam.distanceToSquared(last) < 900) return;
+        last.copy(cam);
+        const n = [0, 0];
+        let i = 0;
+        for (const ln of this.lanes) {
+          const k = Math.hypot(cam.y - ln.y, (ln.axis === 1 ? cam.x : cam.z) - ln.c) < 230 ? 0 : 1, g = k ? away : close, c = ln.craft.length * 4;
+          g.attributes.aL0.array.set(L0.subarray(i, i + c), n[k]);
+          g.attributes.aL1.array.set(L1.subarray(i, i + c), n[k]);
+          n[k] += c; i += c;
+        }
+        [close, away].forEach((g, k) => { g.instanceCount = n[k] / 4; g.attributes.aL0.needsUpdate = g.attributes.aL1.needsUpdate = true; });
+        meshes.forEach(stir);
+      };
+      const meshes = [];
+      for (const g of [close, away]) {
+        const mesh = still(new THREE.Mesh(g, m));
+        mesh.frustumCulled = false;
+        mesh.layers.set(LAYER_NOREFL);
+        this.group.add(mesh);
+        meshes.push(mesh);
+      }
     }
 
     // light trails: a long streak behind each craft, white in front and red behind depending on view

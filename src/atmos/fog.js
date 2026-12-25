@@ -1,16 +1,16 @@
 // Analytic fog: exponential height haze plus the storm-cloud slab, both integrated along the view ray.
 // The haze takes its colour from the city light below it; the slab glows from underneath and is moonlit on top.
 import * as THREE from 'three/webgpu';
-import { Fn, positionWorld, cameraPosition, vec3, vec4, float, exp, abs, max, min, select, mix, smoothstep, clamp, texture, fog, uniform, length } from 'three/tsl';
-import { U } from '../core/shared.js';
+import { Fn, positionWorld, cameraPosition, vec3, vec4, float, exp, abs, max, min, select, mix, smoothstep, clamp, texture, fog, length } from 'three/tsl';
+import { U, common } from '../core/shared.js';
 import { lmUV } from '../city/lightmap.js';
 
 export const FOG = {
-  hazeA: uniform(0.0024),
-  hazeB: uniform(1 / 210),
-  cloudK: uniform(0.065),
-  base: uniform(new THREE.Color(0.018, 0.016, 0.032)),
-  glow: uniform(new THREE.Color(0.55, 0.32, 0.62)),
+  hazeA: common(0.0024),
+  hazeB: common(1 / 210),
+  cloudK: common(0.065),
+  base: common(new THREE.Color(0.018, 0.016, 0.032)),
+  glow: common(new THREE.Color(0.55, 0.32, 0.62)),
 };
 
 // optical depth of the haze and of the cloud slab between the camera and a point

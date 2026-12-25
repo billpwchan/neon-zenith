@@ -18,6 +18,7 @@ import { own, ownMap } from '../core/look.js';
 import { iPR, instancePosition, rotY } from './instancing.js';
 import { hash12 } from '../tsl/util.js';
 import { toFloatGeometry } from '../vehicle/model.js';
+import { still, stir, wake } from '../core/still.js';
 import D from './district.json';
 
 export const DISTRICT = D;
@@ -52,6 +53,7 @@ export async function sharpen({ lm, ph }, best) {
     const t = dress(await ktx2.loadAsync(url));
     if (t.format !== old.format) { t.dispose(); continue; }
     put(t);
+    wake();
     await new Promise((r) => setTimeout(r, 250));
     old.dispose();
   }
@@ -238,6 +240,7 @@ export function createDistrict(data) {
     const baked = !!o.geometry.attributes.uv1;
     dress(o, o.material, { light: baked ? lmLight : spill, from: baked ? 'bake' : 'street', panes: !!o.geometry.attributes.uv3 });
     o.frustumCulled = true;
+    still(o);
   });
 
   const props = createProps(data, dress);
@@ -275,6 +278,7 @@ function createProps(data, dress) {
       const aIrr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
       const size = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
       // plain meshes over instanced attributes, as in instancing.js
+      const meshes = [];
       const geos = parts.map(({ geometry, src }) => {
         const geo = new THREE.InstancedBufferGeometry();
         geo.index = geometry.index;
@@ -288,10 +292,11 @@ function createProps(data, dress) {
         dress(mesh, src, { light, from: 'prop', turned: true });
         mesh.frustumCulled = false;
         mesh.name = `${kind}`;
+        meshes.push(still(mesh));
         group.add(mesh);
         return geo;
       });
-      return { pr, aIrr, geos };
+      return { pr, aIrr, geos, meshes };
     });
     // full detail within a few dozen metres of the camera, whatever their size
     const d0 = Math.max(14, r * 26), d1 = Math.max(60, r * 110);
@@ -307,6 +312,7 @@ function createProps(data, dress) {
       L.aIrr.array.set(it.slice(4, 7), 0);
       for (const g of L.geos) g.instanceCount = 1;
       L.pr.needsUpdate = L.aIrr.needsUpdate = true;
+      L.meshes.forEach(stir);
     }
     last.set(1e9, 0, 0);
   };
@@ -329,6 +335,7 @@ function createProps(data, dress) {
       s.levels.forEach((L, i) => {
         const c = counts[i];
         for (const g of L.geos) g.instanceCount = c;
+        L.meshes.forEach(stir);
         for (const a of [L.pr, L.aIrr]) {
           a.clearUpdateRanges();
           a.addUpdateRange(0, Math.max(1, c) * a.itemSize);

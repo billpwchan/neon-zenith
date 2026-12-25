@@ -3,6 +3,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { U, loadTex, loadArray, fullPictures } from './core/shared.js';
 import { createPost } from './core/post.js';
 import { Governor } from './core/governor.js';
+import { keepStill } from './core/still.js';
 import { sorry } from './core/sorry.js';
 import { generateCity, districtSeedAt, CITY } from './city/layout.js';
 import { buildLightmap } from './city/lightmap.js';
@@ -139,6 +140,7 @@ async function boot() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   await renderer.init();
+  keepStill(renderer);
   await progress(0.08, 'LOADING THE CITY · 載入城市');
 
   const scene = new THREE.Scene();
@@ -204,7 +206,20 @@ async function boot() {
   scene.add(moon);
 
   const post = createPost(renderer, scene, camera);
-  const gov = new Governor((s) => post.setScale(s), { min: 0.5, max: 1 });
+  // Most of a frame goes by the shape, not the pixel: at a quarter of the size it took this city as long as at the whole.
+  // So a slow machine leaves shapes out, once: fewer buildings with modelled fronts, the road's mirror every second
+  // frame, the reflections on the car every fourth, half the rain
+  let probeEvery = 1, light = false;
+  const lighten = () => {
+    if (light) return;
+    light = true;
+    probeEvery = 4;
+    U.kitNear.value = 90;
+    ground.thrift();
+    rain.setQuality(0.45);
+    if (facadeKit.update(camera, true)) shopKit.list(U.kitCenter.value, facadeKit.sees);
+  };
+  const gov = new Governor((s) => post.setScale(s), { min: 0.5, max: 1, lighten });
 
   const probe = createReflectionProbe(128);
   const model = createKiteModel(probe.texture);
@@ -291,8 +306,9 @@ async function boot() {
   screens.cb.onPhoto = () => game.action('photo');
   game.photo = photo;
 
-  facadeKit.update(camera.position, true);
-  shopKit.list(U.kitCenter.value);
+  facadeKit.update(camera, true);
+  shopKit.list(U.kitCenter.value, facadeKit.sees);
+  sky2.update(camera.position, true);
   district.warm();
   // Warm-up: every pipeline is compiled before it is first drawn, so nothing hitches when it comes into view. A target
   // needs its own set of all of them, and most of the time goes into writing the shaders, on the processor. So on a slow
@@ -352,12 +368,39 @@ async function boot() {
   await progress(0.95, 'IGNITION · 點火');
   everything(() => { ground.updateReflection(renderer, scene, camera); post.render(); });
   district.update(camera);
+  // How fast is this machine? The opening view, drawn and waited for, before anybody is in it: the quickest of a few,
+  // since whatever else it is busy with only ever adds. At two sizes, which tells what goes by the pixel
+  const queue = renderer.backend.device?.queue;
+  if (queue && !document.hidden && settings.quality === 'auto') {
+    const time = async (n) => {
+      let best = Infinity;
+      for (let i = 0; i < n; i++) {
+        await new Promise((r) => requestAnimationFrame(r)); // the passes draw once an animation frame
+        const t = performance.now();
+        ground.updateReflection(renderer, scene, camera);
+        post.render();
+        await queue.onSubmittedWorkDone();
+        best = Math.min(best, performance.now() - t);
+      }
+      return best;
+    };
+    const full = window.__ms = await time(4);
+    if (full > 14) {
+      gov.setScale(0.5);
+      let low = await time(3);
+      const fill = Math.max(0.5, (full - low) / 0.75);
+      if (low > 18) { lighten(); low = await time(3); }
+      const still = Math.max(0, low - fill / 4);
+      window.__ms = low;
+      gov.setScale(Math.sqrt(Math.max(13 - still, still * 0.3) / fill));
+    }
+  }
   let probed = false, warming = true;
   const warmRest = async () => {
     try {
       if (!ground.shining) { await mirror(); ground.shine(); }
       await compile(probe.rt, probe.cam.children[0], 0, LANES);
-      probe.update(renderer, scene, kite.model.position, [kite.model, rain.group], 6);
+      probe.update(renderer, scene, kite.model.position, [kite.model, rain.group, sky2.group], 6);
       probed = true;
     } finally {
       warming = false;
@@ -375,6 +418,7 @@ async function boot() {
   let last = performance.now();
   let prevCam = camera.position.clone();
   const t0 = performance.now();
+  let frames = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     if (!warming) gov.tick(now - last); // frames that share the processor with the compiler say nothing about the GPU
@@ -392,11 +436,12 @@ async function boot() {
     U.camVel.value.copy(camera.position).sub(prevCam).divideScalar(Math.max(dt, 1e-3));
     prevCam.copy(camera.position);
     sky.update(camera);
-    if (facadeKit.update(camera.position)) shopKit.list(U.kitCenter.value);
+    if (facadeKit.update(camera)) shopKit.list(U.kitCenter.value, facadeKit.sees);
+    sky2.update(camera.position);
     district.update(camera);
     cullChunks(scene, camera.position);
     clouds.update(camera);
-    if (probed) probe.update(renderer, scene, kite.model.position, [kite.model, rain.group], 2);
+    if (probed && frames++ % probeEvery === 0) probe.update(renderer, scene, kite.model.position, [kite.model, rain.group, sky2.group], 1);
     if (print?.done) printOver();
     if (print) printSize();
     ground.updateReflection(renderer, scene, camera);

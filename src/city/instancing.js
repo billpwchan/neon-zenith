@@ -1,8 +1,11 @@
 // Instances are drawn as plain Meshes over an InstancedBufferGeometry, transformed in the vertex shader from
 // per-instance (x, y, z, rotY) and (sx, sy, sz). three keys an InstancedMesh's shader build by its uuid, so
 // every chunk would pay for a fresh node build the first time it comes into view; plain meshes over the
-// same attribute layout share one build per material. Chunks keep frustum culling effective.
+// same attribute layout share one build per material. Chunks keep frustum culling effective, but each is a draw call in
+// the view, the road's mirror and the car's reflection, and a call costs a slow processor more than ten thousand
+// triangles cost its graphics card: light things are cut large (`chunk`).
 import * as THREE from 'three/webgpu';
+import { still } from '../core/still.js';
 import { attribute, positionGeometry, normalGeometry, vec3, cos, sin, Fn, transformNormalToView } from 'three/tsl';
 
 export const rotY = (v, a) => {
@@ -71,7 +74,7 @@ export function chunkedInstances({ items, geometry, material, chunk = 300, attrs
     sphere.radius += baseR * maxS;
     geo.boundingSphere = sphere;
     geo.boundingBox = box.clone().expandByScalar(baseR * maxS);
-    const mesh = new THREE.Mesh(geo, material);
+    const mesh = still(new THREE.Mesh(geo, material));
     if (layer !== null) mesh.layers.set(layer);
     group.add(mesh);
   }

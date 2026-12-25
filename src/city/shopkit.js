@@ -82,13 +82,13 @@ export function createShopKit(city, kit, lightmap) {
     return { s, nx, nz, wx: s.x - nx * 0.02, wz: s.z - nz * 0.02, recs: new Float32Array(recs) };
   });
 
-  function list(c) {
+  function list(c, sees) {
     for (const bt of batches) bt.n = 0;
     for (const S of shops) {
       const { s } = S;
       // half a metre past the strip's own threshold, so between the two something always stands
       if (Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) >= SHOP_NEAR + 0.5) continue;
-      if ((c.x - S.wx) * S.nx + (c.z - S.wz) * S.nz < -MOVE) continue;
+      if ((c.x - S.wx) * S.nx + (c.z - S.wz) * S.nz < -MOVE || !sees(s.x, s.y, s.z, s.w / 2 + 4)) continue;
       for (let i = 0; i < S.recs.length; i += 13) batches[S.recs[i]].push(S.recs, i + 1);
     }
     for (const bt of batches) bt.commit();

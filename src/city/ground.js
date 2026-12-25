@@ -214,14 +214,14 @@ export function createGround(city, tex, lightmap) {
   const _p = new THREE.Vector3();
   const _t = new THREE.Vector3();
   const _size = new THREE.Vector2();
-  let reflScale = 0.5;
+  let reflScale = 0.5, every = 1, turn = 0;
 
   return {
     group,
     reflRT,
     mirrorCam,
     uReflOn,
-    setReflScale(s) { reflScale = s; },
+    thrift() { reflScale = 0.33; every = 2; }, // a slow machine: smaller, and every second frame
     // the mirror's pipelines are compiled: from now on it is drawn, and it comes up over a second and a half
     shine(late = 0) { shineFrom = performance.now() + late; },
     get shining() { return shineFrom > 0; },
@@ -229,7 +229,7 @@ export function createGround(city, tex, lightmap) {
     updateReflection(renderer, scene, camera) {
       const on = camera.position.y < 140 && shineFrom > 0;
       uReflOn.value = on ? Math.min(1, (performance.now() - shineFrom) / 1500) : 0;
-      if (!on) return;
+      if (!on || turn++ % every) return;
       renderer.getDrawingBufferSize(_size);
       const w = Math.max(2, Math.round(_size.x * reflScale)), h = Math.max(2, Math.round(_size.y * reflScale));
       if (reflRT.width !== w || reflRT.height !== h) { reflRT.setSize(w, h); uReflTexel.value.set(1 / w, 1 / h); }
