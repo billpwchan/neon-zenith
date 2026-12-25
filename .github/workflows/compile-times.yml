@@ -30,3 +30,4 @@ jobs:
         env:
           URL: ${{ inputs.url }}
           FLAGS: ${{ inputs.flags }}
+          KINDS: 1
