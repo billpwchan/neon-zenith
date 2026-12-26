@@ -391,6 +391,7 @@ export class Traffic {
       if (!footprintVsBox(p.x, p.z, fx, fz, kite.hl, kite.hw, _box, _c)) continue;
       // standing on its roof beats being shoved off when we are mostly above it
       if (p.y - kite.yLo > t.roof - 0.5) { p.y = t.roof + kite.yLo; if (kite.vel.y < 0) kite.vel.y = 0; continue; }
+      if (-dx * fx - dz * fz > 0.5) kite.behind = Math.max(kite.behind, t.roof);
       p.x += _c.nx * (_c.d + 0.002);
       p.z += _c.nz * (_c.d + 0.002);
       const carVx = alongZ ? 0 : car.v * car.lane.dir, carVz = alongZ ? car.v * car.lane.dir : 0;

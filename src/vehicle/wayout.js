@@ -1,7 +1,7 @@
 // The way out from under a sign. Kowloon hangs things over its streets, and one key held down has to lead somewhere: a car
 // that climbs into the underside of a lamp's arm slides out from beneath it and goes on up, one that runs into the end of a
-// sign goes round it, and one that faces a wall turns to where the street is open. Where to is looked for on a grid laid
-// round the car, over the same boxes it collides with; kite.js carries it there.
+// sign goes round it, one that faces a wall turns to where the street is open, and one behind a queue of cars lifts over
+// it. Where to is looked for on a grid laid round the car, over the same boxes it collides with; kite.js carries it there.
 import { queryBoxes } from '../city/layout.js';
 
 const GAP = 0.1; // clearance kept from everything on the way
@@ -71,6 +71,12 @@ function shaft(boxes, kite, y) {
   const fx = Math.abs(Math.sin(kite.yaw)), fz = Math.abs(Math.cos(kite.yaw)), p = kite.pos;
   const hx = (kite.hl * fx + kite.hw * fz) * 0.8, hz = (kite.hl * fz + kite.hw * fx) * 0.8, lo = Math.min(y, p.y) - kite.yLo, hi = Math.max(y, p.y) + kite.yHi;
   return !boxes.some((b) => b.x0 < p.x + hx && b.x1 > p.x - hx && b.z0 < p.z + hz && b.z1 > p.z - hz && b.y0 < hi - 0.02 && b.y1 > lo + 0.02);
+}
+
+// a car stands in the way, in a queue at the lights as a rule: over its roof, if nothing hangs there. → { y, legs }, or null
+export function wayOver(city, kite, roof) {
+  const y = roof + kite.yLo + 0.3;
+  return shaft(near(city, kite, 4), kite, y) ? { y, legs: [] } : null;
 }
 
 const near = (city, kite, r) => queryBoxes(city, kite.pos.x - r, kite.pos.z - r, kite.pos.x + r, kite.pos.z + r, _b).slice();

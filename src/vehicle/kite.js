@@ -4,7 +4,7 @@
 // box in the city's collision set (buildings, signs, shopfronts, awnings, lamp posts, rooftop plant).
 import * as THREE from 'three/webgpu';
 import { CITY, groundAt, queryBoxes } from '../city/layout.js';
-import { wayUp, wayOn } from './wayout.js';
+import { wayUp, wayOn, wayOver } from './wayout.js';
 
 const HOVER = 0.16; // ride height of the body origin above whatever is underneath
 const HL = 2.5, HW = 1.27; // half length and half width of the body footprint, pods included (model bounds)
@@ -78,7 +78,8 @@ export class Kite {
     // held up by something fixed while a key asks for more: for how long, and the way round it (wayout.js)
     this.shut = 0; // +1 overhead, -1 underneath, in the step just made
     this.met = false; // the body was pushed out of something, or put back
-    this.stuck = { up: 0, on: 0, tries: 0 };
+    this.behind = 0; // the roof of the car its nose is against (life/traffic.js)
+    this.stuck = { up: 0, on: 0, car: 0, tries: 0 };
     this.out = null;
     // the body box, for whoever else collides with it
     this.hl = HL; this.hw = HW; this.yLo = Y_LO; this.yHi = Y_HI; this.inertia = INERTIA;
@@ -90,7 +91,7 @@ export class Kite {
     this.yaw = yaw;
     this.yawRate = 0;
     this.out = null;
-    this.stuck.up = this.stuck.on = 0;
+    this.stuck.up = this.stuck.on = this.stuck.car = this.behind = 0;
     this.groundY = groundAt(this.city, x, z, y + 1);
     this.mode = y - this.groundY < 2 ? 'ground' : 'air';
     if (this.mode === 'ground') this.pos.y = this.groundY + HOVER;
@@ -114,6 +115,7 @@ export class Kite {
     const steps = Math.min(6, Math.max(1, Math.ceil((this.vel.length() * dt) / 0.9)));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) this.step(h, c);
+    this.behind = 0;
     this.syncModel(dt, c);
   }
 
@@ -123,6 +125,7 @@ export class Kite {
     const s = this.stuck, still = this.speed < 1.5;
     s.up = Math.abs(c.lift) > 0.3 && this.shut === Math.sign(c.lift) && still ? s.up + dt : 0;
     s.on = c.throttle > 0.3 && this.met && still && !s.up ? s.on + dt : Math.max(0, s.on - dt * 2);
+    s.car = c.throttle > 0.3 && this.behind && this.speed < 3 ? s.car + dt : Math.max(0, s.car - dt * 0.5); // the shove off its bumper takes it out of touch for a moment
     let o = this.out;
     if (o && (Math.abs(c.steer) > 0.2 || (o.lift ? c.lift * o.lift <= 0.3 : c.throttle <= 0.3) || (o.t += dt) > 3.5)) o = this.out = null;
     if (this.speed > 6) s.tries = 0;
@@ -133,6 +136,11 @@ export class Kite {
       if (s.up > 0.08 || s.on > 0.3) {
         if (o) Object.assign(o, { t: 0, i: 0, lift: s.up > 0.08 ? Math.sign(c.lift) : 0 });
         s.up = s.on = o ? 0 : -1.5; // nowhere to go: asked again in a while
+      }
+      if (!o && s.car > 0.35 && this.behind) {
+        o = wayOver(this.city, this, this.behind);
+        s.car = o ? 0 : -1.5;
+        if (o) { Object.assign(o, { t: 0, i: 0, lift: 0, over: true }); if (this.mode === 'ground') { this.mode = 'air'; this.events.push('liftoff'); } }
       }
       this.out = o;
     }
@@ -224,7 +232,7 @@ export class Kite {
       const climb = lift > 0 ? (boost ? 32 : 17) : boost ? 62 : 26;
       const tv = lift * climb;
       this.vel.y += (tv - this.vel.y) * Math.min(1, dt * (lift ? 2.2 : 3.2));
-      if (this.pos.y - rest < 0.6 && lift <= 0 && this.vel.y <= 0.5 && !this.out?.lift) {
+      if (this.pos.y - rest < 0.6 && lift <= 0 && this.vel.y <= 0.5 && !this.out?.lift && !this.out?.over) {
         this.mode = 'ground';
         this.events.push({ type: 'land', v: -this.vel.y });
       }

@@ -42,7 +42,7 @@ export class Game {
     this.visuals.setBeacons(this.runs, true);
     this.hud.setShards(this.collected.size, this.shards.length);
     this.flags = {};
-    this.tipTill = 0;
+    this.tipTill = this.tipFrom = 0;
     this.bot = null;
     for (const e of ['pointerdown', 'wheel']) addEventListener(e, () => { this.held = true; }, { passive: true });
     this.stats = { hits: 0, hitSum: 0 };
@@ -78,6 +78,7 @@ export class Game {
       this.held = false;
       document.body.classList.add('opening');
       this.visuals.showBeacons(false);
+      this.hud.show(false); // whoever set off on the film never had the title, which hides it
       this.opening.begin(at, lens);
       return;
     }
@@ -95,6 +96,7 @@ export class Game {
     this.state = 'play';
     this.hud.show(!!this.settings.hud);
     this.hud.setHints(this.touch, true);
+    this.tipFrom = this.clock + 14; // one line at a time: how to fly first
     this.flags.startT = this.clock;
   }
 
@@ -328,7 +330,7 @@ export class Game {
     if (k.pos.y > CITY.cloudTop + 40) this.once('above');
     // where the city opens up, a word that it can be photographed: over the roofs, above the storm, on the pad
     for (const [key, here] of [['tipRoofs', k.pos.y > 95], ['tipAbove', k.pos.y > CITY.cloudTop + 60], ['tipPad', k.mode === 'ground' && k.pos.y > CITY.zenith.pad - 2]]) {
-      if (here && !this.run && !this.flags[key]) { this.flags[key] = true; if (!this.flags.photo) this.tipTill = this.clock + 9; }
+      if (here && !this.run && !this.flags[key] && this.clock > this.tipFrom) { this.flags[key] = true; if (!this.flags.photo) this.tipTill = this.clock + 9; }
     }
     if (k.mode === 'ground' && k.pos.y > CITY.zenith.pad - 2 && Math.hypot(k.pos.x, k.pos.z) < 30) this.once('pad');
     if (k.speed * 3.6 > 400) this.once('fast');
