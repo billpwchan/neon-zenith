@@ -2,8 +2,8 @@
 // and record its size and emission scale in a manifest the game imports.
 // usage: node assets-src/finalize.mjs <outDir> <manifest.json> name...
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { dedup, prune, reorder, quantize, textureCompress } from '@gltf-transform/functions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
+import { dedup, prune, reorder, quantize } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -26,7 +26,11 @@ for (const name of names) {
     .setEmissiveFactor([1, 1, 1]).setMetallicFactor(1).setRoughnessFactor(1);
   for (const m of root.listMeshes()) for (const p of m.listPrimitives()) p.setMaterial(mat);
   const info = JSON.parse(readFileSync(`${dir}/info.json`, 'utf8'));
-  await doc.transform(dedup(), prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 88 }));
+  await doc.transform(dedup(), prune());
+  // the albedo's alpha says where the glass is, and WebP throws away the colour wherever alpha is 0 unless it is told
+  // to be exact: without it every body panel comes out as streaks of black and white
+  for (const t of root.listTextures()) t.setImage(await sharp(t.getImage()).webp({ quality: 88, exact: true }).toBuffer()).setMimeType('image/webp');
+  doc.createExtension(EXTTextureWebP).setRequired(true);
   if (!flags.has('--noquant')) await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize());
   if (!flags.has('--nomeshopt')) doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
   const out = `${outDir}/${name}.glb`;

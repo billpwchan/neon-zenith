@@ -14,6 +14,8 @@ import { U, lighten } from '../core/shared.js';
 import { streetLight } from '../city/lightmap.js';
 import { mulberry32 } from '../core/rng.js';
 import { footprintVsBox } from '../vehicle/kite.js';
+import { cabin } from './cabin.js';
+import { livery } from './livery.js';
 
 const _box = { x0: 0, x1: 0, z0: 0, z1: 0 };
 const _c = { nx: 0, nz: 0, d: 0, cx: 0, cz: 0 };
@@ -85,10 +87,11 @@ function paintFor(type, v) {
 
 // models that differ only in size, lamps and pictures share a material (core/look.js)
 const kinds = new Map();
+// the inside of what carries passengers: half width, half length, floor and ceiling of each deck
+const CABINS = { bus: { half: 1.2, end: 5.75, decks: [[0.42, 2.3], [2.5, 4.55]] }, minibus: { half: 1.0, end: 3.3, decks: [[0.5, 2.2]] } };
 function dress(mesh, type, src, lightmap, near) {
-  const cabin = type.name === 'bus' ? 0.75 : type.name === 'minibus' ? 0.45 : 0.03;
-  const look = { len: type.len, roof: type.roof, w: type.w, paintLum: type.paintLum, emax: type.emax, cabin, maps: { diff: src.map, mr: src.metalnessMap, emit: src.emissiveMap } };
-  const kind = [['taxi', 'van', 'minibus'].includes(type.name) ? type.name : 'car', type.paintLum > 0, type.emax < 0.01, near].join();
+  const look = { len: type.len, roof: type.roof, w: type.w, paintLum: type.paintLum, emax: type.emax, maps: { diff: src.map, mr: src.metalnessMap, emit: src.emissiveMap } };
+  const kind = [['taxi', 'van', 'minibus', 'bus'].includes(type.name) ? type.name : 'car', type.paintLum > 0, type.emax < 0.01, near].join();
   if (!kinds.has(kind)) kinds.set(kind, trafficMaterial(type, look, lightmap, near));
   mesh.material = kinds.get(kind);
   mesh.userData.look = look;
@@ -119,6 +122,8 @@ function trafficMaterial(type, look, lightmap, near) {
     const shade = lum.div(own('paintLum', look)).min(1.6);
     col = mix(alb.rgb, paintFor(type, variant).mul(shade), paint);
   } else col = alb.rgb;
+  const bus = type.name === 'bus' ? livery(alb, P, N, variant, info.z, brake, U.headlights) : null;
+  if (bus) { col = bus.col; glass = glass.max(bus.pane); }
   col = mix(col, vec3(0.008, 0.009, 0.011), glass);
   m.colorNode = col;
   // the rain keeps every upward surface wet
@@ -143,11 +148,12 @@ function trafficMaterial(type, look, lightmap, near) {
     lamps = vec3(1.0, 0.92, 0.8).mul(pair.mul(step(N.z, -0.5)).mul(nose).mul(9))
       .add(vec3(1.0, 0.03, 0.03).mul(pair.mul(step(0.5, N.z)).mul(tail).mul(mix(float(2.5), float(8), brake))));
   }
-  let e = lamps;
-  // cabins lit from inside: buses and minibuses bright, cars faint
-  e = e.add(vec3(0.85, 0.9, 1.0).mul(glass.mul(own('cabin', look))));
-  // neon from the street on the paint
+  let e = bus ? lamps.add(bus.light) : lamps;
   const ipr = attribute('iPR', 'vec4');
+  // cabins lit from inside: a room with people in it on buses and minibuses, a faint glow in cars
+  const box = CABINS[type.name];
+  e = e.add((box ? cabin(P, ipr, info.z, box) : vec3(0.85, 0.9, 1.0).mul(0.03)).mul(glass));
+  // neon from the street on the paint
   const lm = streetLight(lightmap, ipr.xz);
   e = e.add(lm.mul(col).mul(1.3));
   // far away a car is just its lamps: white if it is coming towards us, red if it is going away

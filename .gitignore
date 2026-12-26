@@ -24,3 +24,6 @@ dist/
 # per-machine deploy settings
 /deploy/local.conf
 /deploy/local/
+
+# macOS sidecar files on external volumes
+._*
