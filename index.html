@@ -210,7 +210,8 @@
   </head>
   <body>
     <canvas id="gl"></canvas>
-    <div id="ui"><div id="fade"></div><div id="film"><picture><source media="(orientation: portrait)" srcset="/still-tall.webp"><img src="/still-wide.webp" alt="" fetchpriority="high" onload="this.className='on'"></picture><video muted playsinline disablepictureinpicture tabindex="-1" onplaying="this.className='on'"></video></div>
+    <!-- Cloudflare keeps these files for hours whatever the headers say: a new picture under an old name needs a new ?number -->
+    <div id="ui"><div id="fade"></div><div id="film"><picture><source media="(orientation: portrait)" srcset="/still-tall.webp?2"><img src="/still-wide.webp?2" alt="" fetchpriority="high" onload="this.className='on'"></picture><video muted playsinline disablepictureinpicture tabindex="-1" onplaying="this.className='on'"></video></div>
     <script>
     /* the city takes a while to come down, so the title opens on a film of the first ride: out of Temple Street and over the clouds. The still stays for whoever saves data, asked for less motion, or cannot play it */
     (function () {
@@ -232,7 +233,7 @@
        long as the page is on its screen, and a page that finds one was ended, not left. ?live goes in all the same. */
     (function () {
       var live = /[?&]live\b/.test(location.search), NOTE = 'zenith.on', beat, fell = false;
-      var film = function (why) { window.__soft = why; var s = document.createElement('script'); s.src = '/film/soft.js'; document.head.appendChild(s); };
+      var film = function (why) { window.__soft = why; var s = document.createElement('script'); s.src = '/film/soft.js?2'; document.head.appendChild(s); };
       var on = function () { try { localStorage.setItem(NOTE, Date.now()); } catch (e) {} }, off = function () { clearInterval(beat); try { localStorage.removeItem(NOTE); } catch (e) {} };
       var watch = function () { off(); if (!document.hidden) { on(); beat = setInterval(on, 4000); } };
       if (matchMedia('(pointer: coarse)').matches) {
