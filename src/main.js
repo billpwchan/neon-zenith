@@ -136,6 +136,11 @@ async function boot() {
     ui.querySelector('#loader').classList.add('done');
   }
 
+  let phone;
+  if (import.meta.env.MODE === 'phone' && !bare && !params.has('bot')) {
+    import('./phone/pilot.js').then(({ pilot }) => { phone = pilot(screens, () => game); });
+  }
+
   const canvas = document.getElementById('gl');
   const webgpu = !!navigator.gpu && !params.has('webgl');
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: webgpu, forceWebGL: !webgpu });
@@ -430,6 +435,7 @@ async function boot() {
     traffic.update(dt, camera.position, U.time.value, kite);
     if (fly.enabled) fly.update(dt);
     else game.update(dt);
+    if (import.meta.env.MODE === 'phone') phone?.sync();
     lightning.update(dt, camera.position);
     U.carPos.value.copy(kite.pos);
     U.carFwd.value.copy(kite.fwd);

@@ -1,0 +1,18 @@
+.phone.btn { border-color: var(--cyan-dim); color: var(--cyan); }
+.phone.away { color: var(--amber); border-color: var(--amber); }
+#pause .phone { float: right; }
+#pilot { position: absolute; top: calc(var(--gutter) + 42px); right: var(--gutter); padding: 8px 12px; font-size: 11px; }
+#title.waiting.queued ~ #pilot { z-index: 22; top: var(--gutter); }
+#pair { width: min(600px, 92vw); position: fixed; color: var(--ink); pointer-events: auto; background-color: #070a18; font-size: 15px; line-height: 1.6; }
+#pair::backdrop { background: rgba(3, 4, 10, 0.68); }
+#pair [role=status], #pair strong { color: var(--cyan); letter-spacing: 0.15em; }
+#pair strong { display: block; font-size: 26px; }
+#pair .invite { display: flex; gap: 24px; align-items: center; }
+#pair img { width: min(240px, 60vw); background: white; padding: 14px; }
+#pair .tips { border-top: 1px solid var(--line); padding-top: 14px; }
+#pair .foot { display: flex; flex-wrap: wrap; gap: 10px; }
+#pair [hidden], #pilot[hidden] { display: none; }
+@media (max-width: 620px) {
+  #pair .invite { flex-direction: column; gap: 12px; }
+  #pilot { top: 92px; }
+}

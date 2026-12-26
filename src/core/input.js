@@ -58,6 +58,12 @@ export class Input {
     steer = steer || t.steer;
     lift = lift || t.lift;
     boost = boost || t.boost;
+    if (import.meta.env.MODE === 'phone' && this.phone) {
+      throttle ||= this.phone.throttle;
+      steer ||= this.phone.steer;
+      lift ||= this.phone.lift;
+      boost ||= this.phone.boost;
+    }
     if (!this.enabled) return { throttle: 0, steer: 0, lift: 0, boost: false };
     return { throttle, steer, lift, boost };
   }
@@ -65,6 +71,7 @@ export class Input {
   take() {
     const q = this.queue;
     this.queue = [];
+    if (import.meta.env.MODE === 'phone' && this.phone) q.push(...this.phone.actions.splice(0));
     return q;
   }
 }

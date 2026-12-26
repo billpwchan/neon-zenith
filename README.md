@@ -132,6 +132,27 @@ npm run dev          # http://127.0.0.1:5200
 
 This needs Node 20.19+. `npm run build` writes a static site to `dist/`, which you can host anywhere. About 50 MB comes down before the game starts, or 34 MB on a slow line, where the full-size pictures follow while you look around; on a fast one the 4K maps do. It is all cached after that. The `deploy/` folder holds the hardened Caddy-in-Docker setup and the release script used for the live demo.
 
+### Optional phone pilot · 手機駕駛
+
+The ordinary build and dev server work offline with the original controls. To enable a phone for the one pilot, use a separate local checkout of the [Controller+ SDK](https://github.com/controller-plus/sdk) at v0.40.3. After installing the game's dependencies, run these from the game directory.
+
+```bash
+git clone --depth 1 --branch v0.40.3 https://github.com/controller-plus/sdk.git ../controller-plus-sdk
+test "$(git -C ../controller-plus-sdk rev-parse HEAD)" = be420f1a948c7a68496d1b4beb4b4e3395829b78
+node scripts/phone.mjs ../controller-plus-sdk
+npm run preview
+```
+
+Open `http://127.0.0.1:5201/` on the computer. Choose **手機 PHONE** on the title or pause screen. Read the notice and choose **連線 CONNECT**. Scan the code **on the computer** with the phone's camera, tap **Join in your browser** and choose **Skip** or **Play**. Alternatively use **ENTER CODE** at controller.plus. No account or app is needed. Keep the invitation private. The first phone gets P1 alongside the local controls.
+
+Select Free Ride or a run on the phone. While the city loads, practise on the film. START or BACK returns to the title during practice. Held controls carry into the city.
+
+In Flight, drag the horizon or opt into tilt to steer and climb. The throttle stays where you leave it. Hold the large **BOOST** button to accelerate. Older controllers and some hosted versions show **FIRE** on that same button. Hold BRAKE to slow down or reverse. Tap CAM to change view and HORN to sound it (ENTER at a prompt). SELECT opens the map and START opens the menu. For thumbs only, the controller's MENU also offers Gamepad with a stick and right/left shoulders for thrust/brake.
+
+Lost signal releases the phone controls. The craft can coast and the clock keeps running. Reconnect from the same phone, return the lever to idle and tap BRAKE when prompted. To end the session or change phones choose **P1 PHONE** then **DISCONNECT**. Run `npm run build` to remove the option. Run `node --test scripts/phone.test.mjs` to check the adapter without a network.
+
+The optional build copies the SDK's browser modules and [Integration License 0.1](https://github.com/controller-plus/sdk/blob/be420f1a948c7a68496d1b4beb4b4e3395829b78/LICENSE.md) from that exact Git revision into `dist/controller-plus/`. Keep the licence with the build. Only CONNECT imports the local `src/relay-host.mjs` and its dependencies and posts the game ID, title and one-seat limit to `https://controller.plus/relay/api/rooms`. The service provides the invitation and WebSocket endpoint. Its relay carries pairing and connection metadata, controller views and input. The separate phone site can count usage with a browser identifier. The game sends no scores, positions, photos or analytics. There is no peer connection or alternative relay search.
+
 ### Browser support
 
 WebGPU runs in Chrome and Edge 113+ (Chrome 121+ on Android 12+), Safari 26+, Firefox 141+ on Windows and Firefox 145+ on Apple-silicon Macs with macOS 26. Other browsers fall back to WebGL2 automatically. Add `?webgl` to force the fallback.

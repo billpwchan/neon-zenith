@@ -253,6 +253,7 @@ export class Screens {
       body = `<div class="ctl">${(isTouch() ? TOUCH : CONTROLS).map(([a, k]) => `<div><span>${a}</span><span>${k}</span></div>`).join('')}</div>`;
     }
     this.pauseSheet.innerHTML = `<h2><span class="zh">選單</span>NEON ZENITH</h2>${tabs}${body}`;
+    if (import.meta.env.MODE === 'phone' && this.phoneButton) this.pauseSheet.querySelector('h2').append(this.phoneButton);
     this.pauseSheet.querySelectorAll('input[type=range]').forEach((inp) => {
       inp.addEventListener('input', () => {
         this.settings[inp.dataset.k] = +inp.value;
