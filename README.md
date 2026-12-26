@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://zenith.billpwchan.art/"><img src="docs/media/hero.jpg" alt="Neon Zenith title screen: Temple Street at night in the rain, neon signs reflected in the wet road" width="100%"></a>
+<a href="https://zenith.billpwchan.art/"><img src="docs/media/hero.jpg" alt="Neon Zenith title screen: a hover car on Temple Street at night, neon signs reflected in the wet road" width="100%"></a>
 
 # 霓虹天頂 · Neon Zenith
 
@@ -22,8 +22,8 @@ Drive the Temple Street night market, lift off into the sky lanes, punch through
 <br>
 
 <p align="center">
-  <img src="docs/media/sky-lane.webp" alt="Flying the SKY LANE time trial at 168 metres over the city, through magenta gates" width="100%">
-  <br><sub>The <b>SKY LANE</b> time trial with the autopilot at the stick, captured frame by frame from the running game.</sub>
+  <img src="docs/media/dive.webp" alt="THE DIVE time trial: falling between towers through magenta gates, then flat out along a street of neon signs" width="100%">
+  <br><sub><b>THE DIVE</b>, one of four time trials, with the autopilot at the stick. Captured frame by frame from the running game.</sub>
 </p>
 
 ## The city
@@ -34,7 +34,7 @@ Neon Zenith is a single, continuous city of **9,373 buildings** on a 3.2 km grid
 - **Buildings with a grammar.** Office towers come in setback, cantilevered-stack, twin-with-sky-bridge, finned-slab and core-and-wings forms. Each gets one of four crowns: an open frame with LED ring beams, a lit drum, a stepped top, or plant rooms under a cornice. Housing estates are cruciform, H-plan or slab. A dozen blocks fuse into arcologies. A street of towers is a street of different buildings.
 - **Advertising that belongs to the city.** About 390 giant LED screens sit on podiums, run up tower shafts and stand on rooftop steel frames. They show sixteen fictional campaigns (cyberware clinics, energy drinks, a bank, a noodle bar) drawn to a canvas at load, so there are no image files and no real brands. They wipe between campaigns, glitch, and show their LED pitch when you fly close.
 - **Weather with weight.** Rain falls as streaks tinted by the neon beneath them and stops under awnings. Lightning lights the underside of the cloud deck, which has a sea of moonlit cloud above it.
-- **A flight model with two regimes.** On the street the KITE hovers a hand's width off the tarmac and drifts like a car. In the air it holds altitude like a VTOL. Taxis, minibuses and KMB buses keep left and stop at signals below you, and sky traffic streams along lanes at 72, 118, 168, 236 and 330 m.
+- **A flight model with two regimes.** On the street the KITE hovers a hand's width off the tarmac and drifts like a car. In the air it holds altitude like a VTOL. Taxis, minibuses and double-deckers with lit cabins and route blinds keep left and stop at signals below you, and sky traffic streams along lanes at 72, 118, 168, 236 and 330 m.
 - **Things to do.** Four time trials with medals (MARKET DASH, SKY LANE, ASCENT, THE DIVE), 31 hidden data shards, a city map with waypoints, and a radio. Finish a run and send a friend the link: it opens the same run with your time to beat.
 - **Plays anywhere.** Keyboard, gamepad and touch. Phones get their own HUD and lighter textures. The audio is synthesised at runtime: rain, turbines, thunder and a score that thickens with speed and height. There are no audio files.
 
@@ -42,15 +42,15 @@ Neon Zenith is a single, continuous city of **9,373 buildings** on a 3.2 km grid
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/market.jpg" alt="Temple Street at street level, neon signs and rain"><br><sub><b>Temple Street.</b> The baked hero district, lit by its own signs.</sub></td>
-    <td width="50%"><img src="docs/media/tenements.jpg" alt="Tenement blocks with vertical neon signs"><br><sub><b>Tenement canyons.</b> Modelled facade kits up close, captured facades beyond.</sub></td>
+    <td width="50%"><img src="docs/media/market.jpg" alt="The KITE hovering in the rain in front of a night market, a red double-decker passing"><br><sub><b>The KITE.</b> A hand's width off the tarmac, in the colours of the signs around it.</sub></td>
+    <td width="50%"><img src="docs/media/tenements.jpg" alt="A tenement street with vertical neon signs, rain and traffic"><br><sub><b>Tenement canyons.</b> Modelled facade kits up close, captured facades beyond.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/canyon.jpg" alt="The 168 metre sky lane between glass towers"><br><sub><b>The 168 m lane.</b> Curtain walls lit tenant by tenant.</sub></td>
-    <td><img src="docs/media/rooftop.jpg" alt="A rooftop billboard over Kowloon rooftops"><br><sub><b>Rooftops.</b> Billboards on steel frames, plant rooms, water tanks.</sub></td>
+    <td><img src="docs/media/traffic.jpg" alt="A red double-decker on route N21 to the airport at a crossing, the KITE turning past it"><br><sub><b>The N21 to the airport.</b> Traffic keeps left, stops at signals and is in your way.</sub></td>
+    <td><img src="docs/media/ascent.jpg" alt="The KITE climbing through a gate between glass towers, seen from below"><br><sub><b>Straight up.</b> Curtain walls lit tenant by tenant.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/skyline.jpg" alt="The skyline from 90 metres with aviation lights"><br><sub><b>Skyline.</b> Setbacks, crowns and masts with flashing obstruction lights.</sub></td>
+    <td><img src="docs/media/lane.jpg" alt="Flying low between an office block and a wall of neon signs"><br><sub><b>Where two districts meet.</b> Offices on one side, clinics and bars on the other.</sub></td>
     <td><img src="docs/media/clouds.jpg" alt="The Zenith spire rising through the cloud deck under the moon"><br><sub><b>Above the weather.</b> The Zenith breaks the cloud deck at 660 m.</sub></td>
   </tr>
 </table>
