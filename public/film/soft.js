@@ -1,7 +1,7 @@
 // What a browser without a graphics card sees, and a phone without the memory: a film of the place, why it is a film, and the ways on.
 // Loaded by index.html only then; main.js stops when window.__soft is set.
 (function () {
-  const FILMS = ['/film-wide.mp4', '/film-tall.mp4'], PLACE = ['一座能开车飞上去的霓虹城。', 'A rainy city you can drive and fly through.', '車で走り、空へ飛び上がれる、雨のネオン街です。'], NAME = `霓虹天頂 <small>Neon Zenith</small>`, SITE = 'zenith', FACE = `'Zenith Hei', system-ui, sans-serif`, REPO = 'https://github.com/billpwchan/neon-zenith';
+  const FILMS = ['/flight-wide.mp4', '/flight-tall.mp4'], PLACE = ['一座能开车飞上去的霓虹城。', 'A rainy city you can drive and fly through.', '車で走り、空へ飛び上がれる、雨のネオン街です。'], NAME = `霓虹天頂 <small>Neon Zenith</small>`, SITE = 'zenith', FACE = `'Zenith Hei', system-ui, sans-serif`, REPO = 'https://github.com/billpwchan/neon-zenith';
   const why = window.__soft, phone = why !== 'card', wide = !matchMedia('(orientation: portrait)').matches, FILM = FILMS[wide ? 0 : FILMS.length - 1];
   performance.mark('failed', { detail: { fell: 'ended by the phone: film shown', small: 'a phone with 2 GB: film shown' }[why] || 'no graphics card in use: film shown (WebGL context is software)' });
   const lang = /^zh/i.test(navigator.language) ? 0 : /^ja/i.test(navigator.language) ? 2 : 1, in3 = (...l) => l[lang], to = (k) => { const u = new URL(location.href); u.searchParams.set(k, ''); return u.pathname + u.search.replace(/=(?=&|$)/g, ''); };

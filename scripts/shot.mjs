@@ -1,21 +1,17 @@
 // Headed screenshots and frame-time stats at the real display setup (1920x1080 @2x by default).
 // usage: node scripts/shot.mjs '{"url":"http://127.0.0.1:5200/","views":[{"q":"cam=...","name":"a.png","wait":4,"measure":3}]}'
 import { chromium } from 'playwright-core';
-import { mkdirSync, existsSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import os from 'node:os';
+import { CHROME } from './chrome.mjs';
 
 const cfg = JSON.parse(process.argv[2] || '{}');
 const out = cfg.out || join(process.cwd(), '.cache', 'shots');
 mkdirSync(out, { recursive: true });
-// a Chrome or Chromium binary: CHROME_PATH, else Playwright's cached Chromium for Testing on macOS, else whatever
-// `npx playwright-core install chromium` put in place
-const macCft = join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1243/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-const exe = process.env.CHROME_PATH || (existsSync(macCft) ? macCft : undefined);
 const W = cfg.w || 1920, H = cfg.h || 1080;
 const browser = await chromium.launch({
   headless: false,
-  executablePath: exe,
+  executablePath: CHROME,
   args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', `--window-size=${W},${H + 90}`, '--autoplay-policy=no-user-gesture-required'],
 });
 const hardStop = setTimeout(() => { try { browser.process()?.kill('SIGKILL'); } catch {} console.log(JSON.stringify({ error: 'timeout', logs })); process.exit(2); }, (cfg.timeout || 240) * 1000);

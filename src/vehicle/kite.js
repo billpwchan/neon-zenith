@@ -4,6 +4,7 @@
 // box in the city's collision set (buildings, signs, shopfronts, awnings, lamp posts, rooftop plant).
 import * as THREE from 'three/webgpu';
 import { CITY, groundAt, queryBoxes } from '../city/layout.js';
+import { wayUp, wayOn } from './wayout.js';
 
 const HOVER = 0.16; // ride height of the body origin above whatever is underneath
 const HL = 2.5, HW = 1.27; // half length and half width of the body footprint, pods included (model bounds)
@@ -74,6 +75,11 @@ export class Kite {
     this.boosting = false;
     this.fwd = new THREE.Vector3(0, 0, -1);
     this.right = new THREE.Vector3(1, 0, 0);
+    // held up by something fixed while a key asks for more: for how long, and the way round it (wayout.js)
+    this.shut = 0; // +1 overhead, -1 underneath, in the step just made
+    this.met = false; // the body was pushed out of something, or put back
+    this.stuck = { up: 0, on: 0, tries: 0 };
+    this.out = null;
     // the body box, for whoever else collides with it
     this.hl = HL; this.hw = HW; this.yLo = Y_LO; this.yHi = Y_HI; this.inertia = INERTIA;
   }
@@ -83,6 +89,8 @@ export class Kite {
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
     this.yawRate = 0;
+    this.out = null;
+    this.stuck.up = this.stuck.on = 0;
     this.groundY = groundAt(this.city, x, z, y + 1);
     this.mode = y - this.groundY < 2 ? 'ground' : 'air';
     if (this.mode === 'ground') this.pos.y = this.groundY + HOVER;
@@ -109,7 +117,54 @@ export class Kite {
     this.syncModel(dt, c);
   }
 
-  step(dt, c) {
+  // A key is held and the car goes nowhere, because something hangs over it or stands in front of it: it finds its own way
+  // round, and the hand on the wheel ends that at once. → the controls for this step
+  steerOut(dt, c) {
+    const s = this.stuck, still = this.speed < 1.5;
+    s.up = Math.abs(c.lift) > 0.3 && this.shut === Math.sign(c.lift) && still ? s.up + dt : 0;
+    s.on = c.throttle > 0.3 && this.met && still && !s.up ? s.on + dt : Math.max(0, s.on - dt * 2);
+    let o = this.out;
+    if (o && (Math.abs(c.steer) > 0.2 || (o.lift ? c.lift * o.lift <= 0.3 : c.throttle <= 0.3) || (o.t += dt) > 3.5)) o = this.out = null;
+    if (this.speed > 6) s.tries = 0;
+    if (!o && Math.abs(c.steer) <= 0.2) {
+      const floor = this.groundY + HOVER - 0.05;
+      if (s.up > 0.08) o = wayUp(this.city, this, Math.sign(c.lift), floor);
+      else if (s.on > 0.3) o = wayOn(this.city, this, this.mode === 'air', floor, s.tries++);
+      if (s.up > 0.08 || s.on > 0.3) {
+        if (o) Object.assign(o, { t: 0, i: 0, lift: s.up > 0.08 ? Math.sign(c.lift) : 0 });
+        s.up = s.on = o ? 0 : -1.5; // nowhere to go: asked again in a while
+      }
+      this.out = o;
+    }
+    if (!o) return c;
+    if (o.i >= o.legs.length && o.yaw === undefined && Math.abs(this.pos.y - o.y) < 0.2) { this.out = null; this.vel.x = this.vel.z = 0; return c; }
+    return { throttle: 0, steer: 0, lift: 0, boost: false };
+  }
+
+  // the speeds that take it along the way out, instead of the ones the controls gave it
+  goOut(dt) {
+    const o = this.out, p = this.pos, k = Math.min(1, dt * 9);
+    let x = 0, z = 0, y = 0;
+    const dy = o.y - p.y;
+    if (this.mode === 'air' && o.i === 0 && Math.abs(dy) > 0.15) y = Math.sign(dy) * Math.min(7, 0.8 + Math.abs(dy) * 4);
+    else if (o.i < o.legs.length) {
+      const l = o.legs[o.i], dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz), v = Math.min(8, 1.5 + d * 4);
+      if (d < 0.12) o.i++;
+      else { x = (dx / d) * v; z = (dz / d) * v; }
+      if (this.mode === 'air') y = dy * 4;
+    } else if (o.yaw !== undefined) {
+      const turn = Math.atan2(Math.sin(o.yaw - this.yaw), Math.cos(o.yaw - this.yaw));
+      this.yawRate += (THREE.MathUtils.clamp(turn * 5, -2.4, 2.4) - this.yawRate) * k;
+      x = Math.sin(this.yaw) * 1.2; z = Math.cos(this.yaw) * 1.2; // off the wall, or the nose would scrape round it
+      if (Math.abs(turn) < 0.06) { this.out = null; this.yawRate = 0; }
+    }
+    this.vel.x += (x - this.vel.x) * k;
+    this.vel.z += (z - this.vel.z) * k;
+    if (this.mode === 'air') this.vel.y += (y - this.vel.y) * k;
+  }
+
+  step(dt, asked) {
+    const c = this.steerOut(dt, asked);
     const { throttle, steer, lift } = c;
     const x0 = this.pos.x, y0 = this.pos.y, z0 = this.pos.z, yaw0 = this.yaw;
     const boost = c.boost && throttle >= 0;
@@ -169,12 +224,13 @@ export class Kite {
       const climb = lift > 0 ? (boost ? 32 : 17) : boost ? 62 : 26;
       const tv = lift * climb;
       this.vel.y += (tv - this.vel.y) * Math.min(1, dt * (lift ? 2.2 : 3.2));
-      if (this.pos.y - rest < 0.6 && lift <= 0 && this.vel.y <= 0.5) {
+      if (this.pos.y - rest < 0.6 && lift <= 0 && this.vel.y <= 0.5 && !this.out?.lift) {
         this.mode = 'ground';
         this.events.push({ type: 'land', v: -this.vel.y });
       }
     }
 
+    if (this.out) this.goOut(dt);
     this.pos.addScaledVector(this.vel, dt);
 
     // never below the surface
@@ -192,7 +248,10 @@ export class Kite {
       }
     }
 
+    this.shut = 0;
+    this.met = false;
     if (this.collide() > 0.02) {
+      this.met = true;
       // wedged, say between a wall and a sign hung close to it: where it has turned or moved to the body does
       // not fit, so it stays where it last did (height too: the passes may have lifted or dropped it into
       // something else) and loses the spin that put it there
@@ -219,15 +278,16 @@ export class Kite {
           if (this.vel.y < 0) this.vel.y = 0;
           continue;
         }
-        // above a thin overhang's top or below its bottom by less than the body: lift or drop clear if that is shorter
-        const up = b.y1 + Y_LO - p.y, down = p.y + Y_HI - b.y0;
-        if (!b.solid && Math.min(up, down) < _sep.d) {
-          if (up < down) { p.y += up; if (this.vel.y < 0) this.vel.y = 0; } else { p.y -= down; if (this.vel.y > 0) this.vel.y = 0; }
+        // above a thin overhang's top or below its bottom by less than the body: lift or drop clear if that is shorter.
+        // The underside of a building is a ceiling too: pushed out sideways the car would jump to the building's edge
+        const up = b.solid ? Infinity : b.y1 + Y_LO - p.y, down = p.y + Y_HI - b.y0;
+        if (Math.min(up, down) < _sep.d && (!b.solid || (down < 1 && this.mode === 'air' && p.y - down > this.groundY))) {
+          if (up < down) { p.y += up; if (this.vel.y < 0) this.vel.y = 0; this.shut = -1; } else { p.y -= down; if (this.vel.y > 0) this.vel.y = 0; this.shut = 1; }
           moved = true;
           continue;
         }
         this.resolve(_sep, b);
-        moved = true;
+        this.met = moved = true;
       }
       if (!moved) return 0;
     }

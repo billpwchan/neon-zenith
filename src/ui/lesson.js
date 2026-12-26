@@ -23,15 +23,16 @@ export class Lesson {
         ${touch
           ? `<div class="g-cap left"><span class="zh">${say('油門 · 轉向')}</span>THRUST · STEER</div><div class="g-cap right"><span class="zh">${say('升降 · 加速')}</span>LIFT · BOOST</div>`
           : `<div class="g-keys">${KEYS.map(([a, b, zh, en]) => `<div>${cap(a)}${cap(b)}<p><span class="zh">${say(zh)}</span>${en}</p></div>`).join('')}</div>`}
-        <div class="g-wait"><div class="bar"><i></i></div><span class="st"><b>0%</b>${say('城市就緒後自動開始')}<span class="en">STARTS BY ITSELF</span></span><button class="g-back"><span class="zh">${say('返回')}</span>BACK</button></div>
+        <div class="g-wait"><div class="bar"><i></i></div><span class="st"></span><button class="g-back"><span class="zh">${say('返回')}</span>BACK</button></div>
       </div>`);
     this.el = title.querySelector('.t-go');
     this.caps = new Map([...this.el.querySelectorAll('kbd')].map((k) => [k.dataset.c, k]));
     this.el.querySelector('.g-back').addEventListener('click', onBack);
   }
 
-  start(name) {
+  start(name, aloft = false) {
     this.el.querySelector('.g-name').innerHTML = name;
+    this.el.querySelector('.st').innerHTML = `<b>0%</b>${aloft ? `${say('馬上輪到你駕駛')}<span class="en">THE WHEEL IS YOURS IN A MOMENT</span>` : `${say('城市就緒後自動開始')}<span class="en">STARTS BY ITSELF</span>`}`;
     this.on = true;
     this.film?.classList.add('driven');
     const tick = () => {
@@ -43,6 +44,7 @@ export class Lesson {
         if (now) k.classList.add('done');
       }
       if (this.film) {
+        this.film.style.setProperty('--lean', s.steer || s.lift ? 1 : 0); // room for it to lean without showing its edge
         this.film.style.setProperty('--steer', s.steer);
         this.film.style.setProperty('--lift', s.lift);
         this.film.style.setProperty('--push', s.boost ? 1 : Math.max(0, s.throttle) * 0.35);

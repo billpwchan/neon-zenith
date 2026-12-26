@@ -77,10 +77,12 @@ export class Hud {
 
   show(on) { this.el.classList.toggle('off', !on); }
 
-  setHints(touch) {
-    const items = touch ? [] : [['W S', '油門', 'THRUST'], ['A D', '轉向', 'STEER'], ['SPACE C', '升降', 'LIFT'], ['SHIFT', '加速', 'BOOST'], ['V', '鏡頭', 'CAMERA'], ['M', '地圖', 'MAP'], ['P', '影相', 'PHOTO'], ['ESC', '選單', 'MENU']].map(([k, a, b]) => [k, `${say(a)} ${b}`]);
+  // brief: one line for somebody who has just been handed the wheel
+  setHints(touch, brief = false) {
+    const items = brief ? (touch ? [['STICK', '駕駛', 'DRIVE'], ['UP', '上升', 'CLIMB']] : [['W', '油門', 'THRUST'], ['A D', '轉向', 'STEER'], ['SPACE', '上升', 'CLIMB']]).map(([k, a, b]) => [k, `${say(a)} ${b}`]) : touch ? [] : [['W S', '油門', 'THRUST'], ['A D', '轉向', 'STEER'], ['SPACE C', '升降', 'LIFT'], ['SHIFT', '加速', 'BOOST'], ['V', '鏡頭', 'CAMERA'], ['M', '地圖', 'MAP'], ['P', '影相', 'PHOTO'], ['ESC', '選單', 'MENU']].map(([k, a, b]) => [k, `${say(a)} ${b}`]);
     this.hints.innerHTML = items.map(([k, t]) => `<span><span class="key">${k}</span>${t}</span>`).join('');
     this.hints.classList.remove('fade');
+    this.hints.classList.toggle('brief', brief);
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => this.hints.classList.add('fade'), 14000);
   }

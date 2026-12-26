@@ -5,9 +5,7 @@ import { groundAt, queryBoxes } from '../city/layout.js';
 
 const _boxes = [];
 const _v = new THREE.Vector3();
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _up = new THREE.Vector3(0, 1, 0);
+const _l = new THREE.Vector3();
 
 // first hit of the segment a->b against the city's boxes, as a fraction of its length
 function segmentHit(city, a, b) {
@@ -88,6 +86,16 @@ export class CameraRig {
     this.snap = true;
   }
 
+  // from the picture on the screen, whoever framed it, into the chase in a second. from: where the car was in that picture,
+  // if it has been put somewhere else since
+  takeOver(from = this.kite.pos, turned = 0) {
+    const cam = this.camera, up = new THREE.Vector3(0, 1, 0);
+    this.snap = true;
+    this.fov = cam.fov;
+    const off = cam.position.clone().sub(from).applyAxisAngle(up, turned), ray = cam.getWorldDirection(new THREE.Vector3()).applyAxisAngle(up, turned);
+    this.swing = { t: 0, off, look: ray.multiplyScalar(Math.max(4, -ray.dot(off))).add(off), fov: cam.fov };
+  }
+
   cycle() {
     this.mode = this.mode === 'chase' ? 'hood' : this.mode === 'hood' ? 'far' : 'chase';
     this.snap = true;
@@ -146,8 +154,23 @@ export class CameraRig {
     cam.position.copy(this.pos);
     cam.lookAt(this.look);
     // bank a little with the car in the air
-    if (air && this.mode !== 'hood') cam.rotateZ(k.roll * 0.35);
-    if (this.mode === 'hood') cam.rotateZ(k.roll);
+    const bank = this.mode === 'hood' ? k.roll : air ? k.roll * 0.35 : 0;
+    cam.rotateZ(bank);
+
+    if (this.swing) {
+      const w = this.swing, a = (w.t += dt) / 1.1, e = a * a * (3 - 2 * a);
+      if (a >= 1) this.swing = null;
+      else {
+        // round the car, not through it
+        const o = _v.copy(cam.position).sub(k.pos), a0 = Math.atan2(w.off.x, w.off.z), turn = Math.atan2(o.x, o.z) - a0;
+        const at = a0 + Math.atan2(Math.sin(turn), Math.cos(turn)) * e, r = THREE.MathUtils.lerp(Math.hypot(w.off.x, w.off.z), Math.hypot(o.x, o.z), e);
+        cam.position.set(k.pos.x + Math.sin(at) * r, k.pos.y + THREE.MathUtils.lerp(w.off.y, o.y, e), k.pos.z + Math.cos(at) * r);
+        cam.lookAt(_l.copy(k.pos).add(w.look).lerp(this.look, e));
+        cam.rotateZ(bank * e);
+        cam.fov = w.fov + (this.fov - w.fov) * e;
+        cam.updateProjectionMatrix();
+      }
+    }
 
     // shake: impacts plus a fine buzz at boost
     this.shake = Math.max(this.shake * Math.exp(-dt * 5), k.impact);

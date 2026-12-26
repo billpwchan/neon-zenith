@@ -34,7 +34,7 @@ Neon Zenith is a single, continuous city of **9,373 buildings** on a 3.2 km grid
 - **Buildings with a grammar.** Office towers come in setback, cantilevered-stack, twin-with-sky-bridge, finned-slab and core-and-wings forms. Each gets one of four crowns: an open frame with LED ring beams, a lit drum, a stepped top, or plant rooms under a cornice. Housing estates are cruciform, H-plan or slab. A dozen blocks fuse into arcologies. A street of towers is a street of different buildings.
 - **Advertising that belongs to the city.** About 390 giant LED screens sit on podiums, run up tower shafts and stand on rooftop steel frames. They show sixteen fictional campaigns (cyberware clinics, energy drinks, a bank, a noodle bar) drawn to a canvas at load, so there are no image files and no real brands. They wipe between campaigns, glitch, and show their LED pitch when you fly close.
 - **Weather with weight.** Rain falls as streaks tinted by the neon beneath them and stops under awnings. Lightning lights the underside of the cloud deck, which has a sea of moonlit cloud above it.
-- **A flight model with two regimes.** On the street the KITE hovers a hand's width off the tarmac and drifts like a car. In the air it holds altitude like a VTOL. Taxis, minibuses and double-deckers with lit cabins and route blinds keep left and stop at signals below you, and sky traffic streams along lanes at 72, 118, 168, 236 and 330 m.
+- **A flight model with two regimes.** On the street the KITE hovers a hand's width off the tarmac and drifts like a car. In the air it holds altitude like a VTOL. Hold a key against something that will not give, a lamp arm overhead or a gantry ahead, and it finds its own way round. Taxis, minibuses and double-deckers with lit cabins and route blinds keep left and stop at signals below you, and sky traffic streams along lanes at 72, 118, 168, 236 and 330 m.
 - **Things to do.** Four time trials with medals (MARKET DASH, SKY LANE, ASCENT, THE DIVE), 31 hidden data shards, a city map with waypoints, and a radio. Finish a run and send a friend the link: it opens the same run with your time to beat.
 - **Plays anywhere.** Keyboard, gamepad and touch. Phones get their own HUD and lighter textures. The audio is synthesised at runtime: rain, turbines, thunder and a score that thickens with speed and height. There are no audio files.
 
@@ -117,7 +117,9 @@ That is a locked 60 fps (vsync) with the resolution scale at 1.00 throughout. Mo
 
 ### Opening
 
-The menu answers at once, over a short film of the street, and whatever is chosen early starts by itself when the city is ready. The street is lit with lighter maps first; the full ones replace them behind the running game.
+The first time, the car flies the first ride itself: out of Temple Street, up through the rain and the storm deck, over the sea of cloud and back down between the signs, where it hands over the wheel. Any key or touch takes it sooner. The ride is a plain function of the second it is at (`game/opening.js`), and the same seconds are on film behind the menu, shot from the running game by `scripts/flight.mjs`. So whoever sets off before the city has arrived is already flying, and the city takes over from the film at the frame it has got to.
+
+The menu answers at once, and whatever is chosen early starts by itself when the city is ready. The street is lit with lighter maps first; the full ones replace them behind the running game.
 
 What kept people waiting on Windows was the shader compiler. A number written into a TSL material becomes text in the shader, so every sign with its own colour had a shader of its own: 334 of them, of which 78 were different. Surfaces of one structure now share a material, and each mesh hands over its colour and pictures as it is drawn (`core/look.js`). The mirror and the reflection probe also had their own depth format, which built the whole scene again from the same code. Together that takes 557 pipelines down to 96. `scripts/compile-times.mjs` times every pipeline and counts the ones that differ only in their numbers; `KINDS=1` lists them.
 
@@ -141,6 +143,7 @@ WebGPU runs in Chrome and Edge 113+ (Chrome 121+ on Android 12+), Safari 26+, Fi
 | Parameter | Effect |
 |---|---|
 | `?play` | Skip the title, start free ride |
+| `?intro` | The first ride again, for somebody who has been here |
 | `?run=0`…`3` | Start a time trial (market dash, sky lane, ascent, dive); add `&t=41.20` for a time to beat |
 | `?car=x,y,z,yaw` | Start with the car standing here |
 | `&bot` | Let the autopilot fly the run |

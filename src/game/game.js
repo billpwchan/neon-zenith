@@ -44,6 +44,7 @@ export class Game {
     this.flags = {};
     this.tipTill = 0;
     this.bot = null;
+    for (const e of ['pointerdown', 'wheel']) addEventListener(e, () => { this.held = true; }, { passive: true });
     this.stats = { hits: 0, hitSum: 0 };
   }
 
@@ -57,17 +58,43 @@ export class Game {
     this.attract.start();
   }
 
-  startFree() {
-    performance.mark('in');
+  ride() {
+    const first = this.firstRide();
+    this.startFree(!!first, first?.at, first?.lens);
+  }
+
+  // first: this visitor has never been here, so the car flies the first ride itself (opening.js), from the second `at` on
+  startFree(first = false, at = 0, lens = 1) {
+    if (!performance.getEntriesByName('in').length) performance.mark('in');
+    if (!performance.getEntriesByName('live').length) performance.mark('live');
     this.sound.start();
     this.sound.whoosh();
     this.attract.stop();
     this.screens.hideTitle();
     this.visuals.showBeacons(true);
-    this.state = 'play';
     this.rig.snap = true;
+    if (first) {
+      this.state = 'opening';
+      this.held = false;
+      document.body.classList.add('opening');
+      this.visuals.showBeacons(false);
+      this.opening.begin(at, lens);
+      return;
+    }
+    this.state = 'play';
     this.hud.show(!!this.settings.hud);
     this.hud.setHints(this.touch);
+    this.flags.startT = this.clock;
+  }
+
+  // the first ride is over, or a hand has taken the wheel
+  handOver() {
+    this.opening.end();
+    this.beaconsAt = this.clock + 7; // one stands right ahead: not in the picture they have just been given
+    document.body.classList.remove('opening');
+    this.state = 'play';
+    this.hud.show(!!this.settings.hud);
+    this.hud.setHints(this.touch, true);
     this.flags.startT = this.clock;
   }
 
@@ -153,12 +180,27 @@ export class Game {
     const actions = this.input.take();
     if (this.state === 'title') {
       this.attract.update(dt);
-      for (const a of actions) if (a === 'confirm') this.startFree();
+      for (const a of actions) if (a === 'confirm') return this.ride();
       k.syncModel(dt);
       return;
     }
     if (this.state === 'loading') return;
+    if (this.state === 'opening') {
+      const c = this.input.poll();
+      if (actions.length || this.held || c.throttle || c.steer || c.lift || c.boost || !this.opening.update(dt)) this.handOver();
+      else {
+        this.prevPos.copy(k.pos);
+        k.events.length = 0;
+        this.sound.update(dt, { speed: Math.min(110, k.airspeed), throttle: 0.6, boost: k.boosting ? 1 : 0, air: true, alt: k.pos.y, vy: k.vel.y, inCloud: U.inCloud.value, covered: false, paused: false });
+        return;
+      }
+    }
 
+    if (this.beaconsAt && this.clock > this.beaconsAt) {
+      const on = Math.min(1, (this.clock - this.beaconsAt) / 3);
+      this.visuals.showBeacons(on);
+      if (on === 1) this.beaconsAt = 0;
+    }
     for (const a of actions) this.action(a);
     const overlay = this.screens.open;
     if (overlay === 'map') this.screens.drawMap(this.mapState());

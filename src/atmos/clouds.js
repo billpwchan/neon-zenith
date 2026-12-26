@@ -5,6 +5,7 @@ import { Fn, positionWorld, vec2, vec3, vec4, float, mix, smoothstep, texture, l
 import { U, noiseTex } from '../core/shared.js';
 import { CITY } from '../city/layout.js';
 import { lmUV } from '../city/lightmap.js';
+import { inDeck } from './fog.js';
 
 export function createClouds(lightmap, layers = 7) {
   const group = new THREE.Group();
@@ -30,7 +31,8 @@ export function createClouds(lightmap, layers = 7) {
       const edge = smoothstep(7600, 3200, d);
       const camY = cameraPosition.y;
       const nearFade = smoothstep(4, 40, abs(camY.sub(P.y)));
-      const alpha = cover.mul(edge).mul(nearFade).mul(0.55);
+      // inside the deck only the billows close by are seen
+      const alpha = cover.mul(edge).mul(nearFade).mul(0.55).mul(mix(float(1), exp(length(P.sub(cameraPosition)).div(-90)), inDeck(camY)));
       const under = texture(lightmap.far, lmUV(P.xz)).rgb.mul(mix(float(2.2), float(0.5), layerT)).add(vec3(0.045, 0.04, 0.07));
       const moonTop = vec3(0.22, 0.25, 0.34).mul(layerT.mul(0.9).add(0.15)).mul(n.mul(0.8).add(0.5));
       const fromAbove = smoothstep(P.y.sub(10), P.y.add(10), camY);

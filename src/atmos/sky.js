@@ -3,8 +3,9 @@ import * as THREE from 'three/webgpu';
 import { Fn, positionLocal, normalize, vec3, vec4, float, mix, smoothstep, pow, max, dot, floor, fract, step, sin, length, cameraPosition, abs } from 'three/tsl';
 import { U } from '../core/shared.js';
 import { hash13 } from '../tsl/util.js';
+import { cloudAhead } from './fog.js';
 
-export function createSky() {
+export function createSky(lightmap) {
   const geo = new THREE.SphereGeometry(9000, 48, 24);
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
   m.colorNode = Fn(() => {
@@ -26,7 +27,8 @@ export function createSky() {
     const halo = pow(max(md, 0), 900).mul(0.6).add(pow(max(md, 0), 40).mul(0.08));
     const moon = vec3(1.0, 0.96, 0.88).mul(disc.mul(6)).add(vec3(0.5, 0.6, 0.8).mul(halo));
     const sky = mix(dome, night.add(vec3(star)).add(moon), above);
-    return vec4(sky.add(vec3(0.5, 0.6, 1.0).mul(U.flash).mul(0.15)), 1);
+    const cloud = cloudAhead(d, lightmap.far);
+    return vec4(mix(sky.add(vec3(0.5, 0.6, 1.0).mul(U.flash).mul(0.15)), cloud.rgb, cloud.a), 1);
   })();
   const mesh = new THREE.Mesh(geo, m);
   mesh.frustumCulled = false;

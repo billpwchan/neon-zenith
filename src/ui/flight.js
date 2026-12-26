@@ -1,0 +1,51 @@
+// The first ride on film (game/opening.js), which plays behind the title from the first second. Whoever sets off before the
+// city is here is in it at once, and the city takes over at the second it has got to.
+import { ABOVE } from '../game/opening.js';
+
+const LAST = 1.2; // the film's end is over the clouds: it dips and goes back to the first quiet second up there
+const CALM = ABOVE + 4;
+
+export class Flight {
+  constructor(film) {
+    this.film = film;
+    this.v = film?.querySelector('video');
+    this.v?.addEventListener('timeupdate', () => this.dip());
+    this.v?.addEventListener('ended', () => { this.v.currentTime = CALM; this.v.play().catch(() => {}); });
+    this.v?.addEventListener('playing', () => this.aboard && this.board());
+    this.v?.addEventListener('seeked', () => this.film.classList.remove('dip'));
+  }
+
+  dip() {
+    const { duration: d, currentTime: t } = this.v;
+    if (d > CALM + 5 && t > d - LAST) this.film.classList.add('dip');
+  }
+
+  // it is a picture that moves, not the still
+  get on() {
+    return !!this.v?.isConnected && !this.v.paused && this.v.readyState > 2 && this.v.currentTime > 0;
+  }
+
+  // somebody has set off and is in the film: for the count they are in, by film, and `live` follows when the city takes over
+  board() {
+    this.aboard = true;
+    if (!this.on || performance.getEntriesByName('in').length) return;
+    if (!performance.getEntriesByName('ready').length) performance.mark('ready');
+    performance.mark('in');
+  }
+
+  get at() {
+    return this.v?.isConnected ? this.v.currentTime : 0;
+  }
+
+  // how much of the film's height a window wider than the film still shows
+  get lens() {
+    return Math.min(1, (this.v?.videoWidth || 16) / (this.v?.videoHeight || 9) / (innerWidth / innerHeight));
+  }
+
+  // the city is here: the film fades out over it, and remembers how much of it was seen
+  leave() {
+    this.seen = Math.max(this.seen ?? 0, this.at);
+    this.film?.classList.add('done');
+    setTimeout(() => this.film?.remove(), 1300);
+  }
+}

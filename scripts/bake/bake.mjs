@@ -1,11 +1,10 @@
 // usage: node scripts/bake/bake.mjs  → public/tex/signs.webp + src/city/signs-atlas.json
 import { chromium } from 'playwright-core';
+import { CHROME } from '../chrome.mjs';
 import http from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { extname, join, resolve } from 'node:path';
-import os from 'node:os';
-import { existsSync } from 'node:fs';
 
 const root = resolve(new URL('../..', import.meta.url).pathname);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff' };
@@ -22,11 +21,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(5299, '127.0.0.1', r));
 
-// a Chrome or Chromium binary: CHROME_PATH, else Playwright's cached Chromium for Testing on macOS, else whatever
-// `npx playwright-core install chromium` put in place
-const macCft = join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1243/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-const exe = process.env.CHROME_PATH || (existsSync(macCft) ? macCft : undefined);
-const browser = await chromium.launch({ executablePath: exe });
+const browser = await chromium.launch({ executablePath: CHROME });
 const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 page.on('pageerror', (e) => console.error('pageerror', e.message));
 await page.goto('http://127.0.0.1:5299/scripts/bake/signs.html');

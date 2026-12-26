@@ -7,6 +7,7 @@ import { attribute, positionGeometry, normalGeometry, vec2, vec3, float, mix, st
 import { U } from '../core/shared.js';
 import { chunkedInstances } from './instancing.js';
 import { hash12 } from '../tsl/util.js';
+import { comesThrough } from '../atmos/fog.js';
 
 const HEI = "'Zenith Hei', 'PingFang HK', sans-serif";
 const SUNG = "'Zenith Sung', 'Songti TC', serif";
@@ -350,7 +351,7 @@ export function createAviationLights(city) {
   g.setAttribute('aCtr', new THREE.BufferAttribute(ctr, 3));
   g.setAttribute('aPrm', new THREE.BufferAttribute(prm, 2));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const c = attribute('aCtr', 'vec3'), p = attribute('aPrm', 'vec2');
   const dir = c.sub(cameraPosition);
   const dist = length(dir);
@@ -362,7 +363,7 @@ export function createAviationLights(city) {
   const r = length(positionGeometry.xy);
   const on = mix(float(0.55), smoothstep(0.0, 0.08, fract(U.time.div(1.6).add(p.x))).mul(smoothstep(0.42, 0.3, fract(U.time.div(1.6).add(p.x)))), p.y);
   const core = smoothstep(0.35, 0.0, r).mul(8).add(smoothstep(1, 0, r).pow(3).mul(1.2));
-  m.colorNode = vec3(1.0, 0.07, 0.04).mul(core).mul(on);
+  m.colorNode = vec3(1.0, 0.07, 0.04).mul(core).mul(on).mul(comesThrough());
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.name = 'aviation';

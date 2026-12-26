@@ -321,9 +321,10 @@ export class RunVisuals {
     this.beaconData = g.attributes.aB;
   }
 
+  // on: false, true, or how much of them
   showBeacons(on) {
     if (!this.beaconData) return;
-    for (let i = 0; i < this.beaconData.count; i++) this.beaconData.array[i * 4 + 3] = on ? 1 : 0;
+    for (let i = 0; i < this.beaconData.count; i++) this.beaconData.array[i * 4 + 3] = +on;
     this.beaconData.needsUpdate = true;
   }
 

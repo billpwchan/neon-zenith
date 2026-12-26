@@ -10,6 +10,7 @@ import {
 import { CITY } from '../city/layout.js';
 import { loft, curve } from '../vehicle/loft.js';
 import { U } from '../core/shared.js';
+import { comesThrough } from '../atmos/fog.js';
 import { LAYER_NOREFL } from '../city/ground.js';
 import { still, stir } from '../core/still.js';
 import { mulberry32 } from '../core/rng.js';
@@ -163,7 +164,7 @@ export class SkyTraffic {
 
     // light trails: a long streak behind each craft, white in front and red behind depending on view
     {
-      const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
       const { pos, fwd } = laneNodes();
       const vA = varying(float(0), 'vTrA');
       const vC = varying(vec3(0), 'vTrC');
@@ -181,7 +182,7 @@ export class SkyTraffic {
         return p;
       })();
       const across = varying(positionGeometry.x, 'vTrX');
-      m.colorNode = vC;
+      m.colorNode = vC.mul(comesThrough());
       m.opacityNode = vA.mul(float(1).sub(abs(across).mul(2)).max(0));
       const mesh = new THREE.Mesh(inst(new THREE.PlaneGeometry(1, 1)), m);
       mesh.frustumCulled = false;
@@ -212,7 +213,7 @@ export class SkyTraffic {
       g.setAttribute('aM', new THREE.InstancedBufferAttribute(data, 4));
       g.instanceCount = items.length;
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
-      const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
       const aM = attribute('aM', 'vec4');
       const vA = varying(float(0), 'vMkA');
       const vUV = varying(vec2(0), 'vMkUV');
@@ -230,7 +231,7 @@ export class SkyTraffic {
         return p.add(right.mul(positionGeometry.x.mul(s))).add(up.mul(positionGeometry.y.mul(s)));
       })();
       const r = length(vUV);
-      m.colorNode = mix(vec3(0.15, 0.85, 1.0), vec3(1.0, 0.65, 0.2), aM.w.oneMinus()).mul(2.5);
+      m.colorNode = mix(vec3(0.15, 0.85, 1.0), vec3(1.0, 0.65, 0.2), aM.w.oneMinus()).mul(2.5).mul(comesThrough());
       m.opacityNode = vA.mul(smoothstep(0.5, 0.0, r));
       const mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false;

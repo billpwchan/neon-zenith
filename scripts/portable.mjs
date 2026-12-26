@@ -10,7 +10,7 @@ const OUT = resolve('.cache/portable/neon-zenith'), ZIP = `${OUT}.zip`;
 await build({ base: './', logLevel: 'warn', build: { outDir: OUT, emptyOutDir: true } });
 const files = (d) => readdirSync(d).flatMap((f) => (f.startsWith('._') ? [] : statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [join(d, f)]));
 const ROOTS = readdirSync(OUT).filter((f) => !f.startsWith('._') && f !== 'index.html');
-const at = new RegExp(`(["'\`(,]\\s*)/(?=(?:${ROOTS.map((r) => r.replace(/\./g, '\\.')).join('|')})(?:[/"'\`)?]|$)|film-)`, 'g');
+const at = new RegExp(`(["'\`(,]\\s*)/(?=(?:${ROOTS.map((r) => r.replace(/\./g, '\\.')).join('|')})(?:[/"'\`)?]|$)|flight-)`, 'g');
 let n = 0;
 for (const f of files(OUT).filter((p) => /\.(js|css|html)$/.test(p))) {
   const up = /\.css$/.test(f) ? '../' : './'; // a stylesheet counts from its own folder, a script from the page

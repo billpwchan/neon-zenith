@@ -6,7 +6,7 @@ import { Governor } from './core/governor.js';
 import { keepStill } from './core/still.js';
 import { sorry } from './core/sorry.js';
 import { generateCity, districtSeedAt, CITY } from './city/layout.js';
-import { buildLightmap } from './city/lightmap.js';
+import { buildLightmap, LM } from './city/lightmap.js';
 import { createBuildings } from './city/buildings.js';
 import FAC from './city/facades.json';
 import { createGround, LAYER_NOREFL, LAYER_KIT } from './city/ground.js';
@@ -15,7 +15,7 @@ import { loadShopKit, createShopKit } from './city/shopkit.js';
 import { loadDistrict, createDistrict, sharpen, groundUV, insideRegion, EXPO } from './city/district.js';
 import { createSky } from './atmos/sky.js';
 import { createClouds } from './atmos/clouds.js';
-import { installFog } from './atmos/fog.js';
+import { installFog, FOG } from './atmos/fog.js';
 import { FlyCam } from './debug/flycam.js';
 import { createSigns } from './city/signs.js';
 import { createAdScreens, drawAdAtlas, loadAdFonts, createAviationLights } from './city/adscreens.js';
@@ -33,6 +33,8 @@ import { Lightning } from './atmos/lightning.js';
 import { buildRuns, buildShards, RunVisuals, RunBook } from './game/runs.js';
 import { Game } from './game/game.js';
 import { Attract } from './game/attract.js';
+import { Opening, ABOVE } from './game/opening.js';
+import { Flight } from './ui/flight.js';
 import { Bot } from './debug/bot.js';
 import { cullChunks } from './city/instancing.js';
 import { createKiteModel, createReflectionProbe } from './vehicle/model.js';
@@ -123,11 +125,27 @@ async function boot() {
   const rt = parseFloat(params.get('t'));
   const rival = runs[params.get('run')] && rt > 3 && rt < 3600 ? { i: +params.get('run'), t: rt } : null;
   let game, live = false, chosen = null; // live: the shaders are ready too, not only the city
-  const play = (label, begin) => { if (live) begin(); else { chosen = begin; screens.queue(label); if (touch) touchUi.show(true); } };
+  const play = (label, begin, aloft) => { if (live) begin(); else { chosen = begin; screens.queue(label, aloft); if (touch) touchUi.show(true); } };
+  // The first time, the car flies the first ride itself (game/opening.js). Not for somebody who has flown here before, who came
+  // for a race or a place, or who asked for less motion. ?intro shows it again
+  const flight = new Flight(document.getElementById('film'));
+  let fresh = !matchMedia('(prefers-reduced-motion: reduce)').matches && !['run', 'car', 'cam', 'fly', 'play', 'bot'].some((k) => params.has(k));
+  try { fresh &&= !localStorage.getItem('nz.flown'); } catch { /* private window: it is always the first time */ }
+  if (params.has('intro')) fresh = true;
+  // → the second it starts at: where the film is, or over the clouds for whoever has watched the climb behind the title
+  const firstRide = () => {
+    if (!fresh) return null;
+    fresh = false;
+    try { localStorage.setItem('nz.flown', 1); } catch { /* the same */ }
+    return flight.on && chosen ? { at: flight.at, lens: flight.lens } : { at: flight.seen > ABOVE + 2 ? ABOVE : 0, lens: 1 };
+  };
   screens = new Screens(ui, {
     settings, runs: book, mapImage, input,
-    onBack: () => { chosen = null; touchUi.show(false); },
-    onStart: () => play(`<span class="zh">${say('出發')}</span>FREE RIDE`, () => game.startFree()),
+    onBack: () => { chosen = null; flight.aboard = false; touchUi.show(false); },
+    onStart: () => {
+      if (!live && fresh) flight.board();
+      play(`<span class="zh">${say('出發')}</span>FREE RIDE`, () => game.ride(), fresh && flight.on);
+    },
     onResume: () => (live ? game.pauseToggle() : screens.closePause()),
     onRun: (i) => play(`<span class="zh">${say(runs[i].zh)}</span>${runs[i].en}${rival?.i === i ? ` · ${say('對手')} TO BEAT ${fmtTime(rival.t)}` : ''}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
     onReset: () => game?.reset(),
@@ -181,7 +199,7 @@ async function boot() {
   lightmap.district = { ground: districtData.ground, uv: groundUV, inside: insideRegion, scale: EXPO / 2.4 };
   installFog(scene, lightmap);
 
-  const sky = createSky();
+  const sky = createSky(lightmap);
   scene.add(sky.mesh);
   const clouds = createClouds(lightmap);
   scene.add(clouds.group);
@@ -243,8 +261,15 @@ async function boot() {
   scene.add(model);
   const kite = new Kite(city, model);
   const street = city.xs.reduce((a, l) => (l.w < 20 && Math.abs(l.p + 720) < Math.abs(a.p + 720) ? l : a), city.xs[0]);
-  kite.place(street.p - 5.4, 0, -150, 0); // pulled in at the kerb, mid-block
+  kite.place(street.p - 5.4, 0, -136, 0); // pulled in at the kerb, mid-block, between two lamps: nothing hangs over it
   const rig = new CameraRig(camera, kite, city);
+  const opening = new Opening({ kite, rig, camera, city, start: kite.pos.clone(), street: street.p });
+  {
+    // the light over Temple Street, for the cloud it goes into and comes out of again
+    const far = lightmap.far.image, px = (v) => (v / LM.extent + 1) * 0.5 * far.width, [r, g, b] = far.getContext('2d').getImageData(px(street.p), px(-250), 1, 1).data;
+    FOG.lent.value.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+    opening.lend = (k) => { FOG.lend.value = k; };
+  }
 
   const shards = buildShards(city);
   const visuals = new RunVisuals();
@@ -269,7 +294,7 @@ async function boot() {
     if (k === 'hud' || k === 'all') { hud.show(!!settings.hud && game && game.state !== 'title'); }
     if (k === 'shake' || k === 'all') rig.shakeScale = settings.shake;
   }
-  game = new Game({ city, kite, rig, camera, input, hud, screens, sound, visuals, runs, book, shards, settings, attract, traffic, skyTraffic: sky2, touch, rival });
+  game = new Game({ opening, firstRide, city, kite, rig, camera, input, hud, screens, sound, visuals, runs, book, shards, settings, attract, traffic, skyTraffic: sky2, touch, rival });
   applySetting('all');
 
   const fly = new FlyCam(camera, canvas);
@@ -438,8 +463,9 @@ async function boot() {
 
   let last = performance.now();
   let prevCam = camera.position.clone();
-  const t0 = performance.now();
-  let frames = 0;
+  let t0 = performance.now(), frames = 0;
+  // the clouds and the sky lanes go by this clock: on film it was at 100 when the ride began
+  opening.onBegin = (at) => { t0 = performance.now() - (100 + at) * 1000; lightning.next = 32 - at; }; // no lightning on the first ride: it washes the picture out
   function frame(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // the first frame may have begun before `last` was read
     if (!warming) gov.tick(now - last); // frames that share the processor with the compiler say nothing about the GPU
@@ -474,11 +500,9 @@ async function boot() {
   renderer.setAnimationLoop(frame);
 
   await progress(1, 'READY');
-  performance.mark('ready');
+  performance.mark('city');
+  if (!performance.getEntriesByName('ready').length) performance.mark('ready');
   ui.querySelector('#loader').classList.add('done');
-  const film = ui.querySelector('#film');
-  film.classList.add('done');
-  setTimeout(() => film.remove(), 1300);
   live = true;
   screens.arrived();
   input.queue.length = 0;
@@ -487,6 +511,7 @@ async function boot() {
   if (fly.enabled) hud.show(false);
   else if (chosen) chosen();
   else game.title();
+  flight.leave();
   if (params.has('bot')) game.bot = new Bot();
   warmRest().then(async () => {
     if (PHONE || settings.quality === 'low') return;

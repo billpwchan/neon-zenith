@@ -164,14 +164,15 @@ export class Screens {
   }
 
   // chosen before the city is here: it says so, and starts by itself
-  queue(label) {
+  // aloft: on film the first ride has begun, and the city takes over from it
+  queue(label, aloft = false) {
     performance.mark('go');
     this.queued = label;
     this.closePause();
     document.activeElement?.blur?.(); // or the space bar would press the button again
     this.lesson ??= new Lesson(this.title, document.getElementById('film'), this.input, { touch: isTouch(), onBack: () => this.unqueue() });
     this.title.classList.add('queued');
-    this.lesson.start(label);
+    this.lesson.start(label, aloft);
     this.progress(...(this.last ?? [0, '']));
   }
 
