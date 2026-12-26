@@ -59,11 +59,21 @@ const ui = document.getElementById('ui');
 ui.querySelector('#loader').classList.remove('boot');
 const loaderBar = ui.querySelector('#loader .bar i'), loaderSt = ui.querySelector('#loader .st');
 let screens = null;
+// the next frame, or at once in a tab nobody is looking at: no frames come there, and somebody who opened this behind another
+// page came back to a city that had not begun to load
+function soon() {
+  return new Promise((r) => {
+    const go = () => { document.removeEventListener('visibilitychange', go); r(); };
+    if (document.hidden) { const c = new MessageChannel(); c.port1.onmessage = go; c.port2.postMessage(0); return; }
+    requestAnimationFrame(go);
+    document.addEventListener('visibilitychange', go);
+  });
+}
 function progress(f, text) {
   loaderBar.style.width = `${Math.round(f * 100)}%`;
   loaderSt.textContent = text;
   screens?.progress(f, text);
-  return new Promise((r) => requestAnimationFrame(() => r()));
+  return soon();
 }
 
 async function loadTextures() {
@@ -372,7 +382,8 @@ async function boot() {
   // How fast is this machine? The opening view, drawn and waited for, before anybody is in it: the quickest of a few,
   // since whatever else it is busy with only ever adds. At two sizes, which tells what goes by the pixel
   const queue = renderer.backend.device?.queue;
-  if (queue && !document.hidden && settings.quality === 'auto') {
+  if (queue && settings.quality === 'auto') {
+    if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })); // everything else is done by now
     const time = async (n) => {
       let best = Infinity;
       for (let i = 0; i < n; i++) {
