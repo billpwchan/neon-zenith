@@ -140,7 +140,7 @@ export class Sound {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.settings.volume, t, 0.1);
-    this.musicBus.gain.setTargetAtTime(this.radio ? this.settings.music * 0.7 : 0, t, 0.4);
+    this.musicBus.gain.setTargetAtTime(this.radio ? this.settings.music * 1.5 : 0, t, 0.4);
   }
 
   toggleRadio() {
@@ -155,10 +155,11 @@ export class Sound {
     const t = this.ctx.currentTime, T = 0.06;
     const above = s.alt > 660 ? Math.min(1, (s.alt - 660) / 200) : 0;
     const rain = (1 - above) * (1 - s.inCloud * 0.6) * (0.25 + 0.75 * this.settings.rain) * (s.covered ? 0.35 : 1);
-    this.rainG.gain.setTargetAtTime(0.42 * rain, t, 0.3);
-    this.cityG.gain.setTargetAtTime(0.5 * Math.max(0, 1 - s.alt / 420), t, 0.3);
     const w = Math.min(1, s.speed / 110);
-    this.windG.gain.setTargetAtTime(w * w * (s.air ? 0.5 : 0.22) + above * 0.08, t, T);
+    // the weather gives way as the car picks up: noise on noise is a hiss that buries the turbines and the score
+    this.rainG.gain.setTargetAtTime(0.11 * rain * (1 - 0.5 * w), t, 0.3);
+    this.cityG.gain.setTargetAtTime(0.24 * Math.max(0, 1 - s.alt / 420), t, 0.3);
+    this.windG.gain.setTargetAtTime(w * w * (s.air ? 0.17 : 0.09) + above * 0.05, t, T);
     this.windF.frequency.setTargetAtTime(250 + w * 1500, t, T);
     this.highG.gain.setTargetAtTime(above * 0.06 + s.inCloud * 0.05, t, 0.4);
 
@@ -168,12 +169,12 @@ export class Sound {
     this.osc1.frequency.setTargetAtTime(f, t, T);
     this.osc2.frequency.setTargetAtTime(f * 1.5, t, T);
     this.engF.frequency.setTargetAtTime(240 + rpm * 1400 + s.boost * 800, t, T);
-    this.engG.gain.setTargetAtTime(on * (0.05 + rpm * 0.07), t, T);
+    this.engG.gain.setTargetAtTime(on * (0.034 + rpm * 0.05), t, T);
     this.whine.frequency.setTargetAtTime(900 + rpm * 2600, t, T);
     this.whineG.gain.setTargetAtTime(on * (0.006 + rpm * 0.014), t, T);
-    this.humG.gain.setTargetAtTime(on * (s.air ? 0.1 : 0.05), t, 0.2);
+    this.humG.gain.setTargetAtTime(on * (s.air ? 0.06 : 0.035), t, 0.2);
     this.hum.frequency.setTargetAtTime(s.air ? 46 + s.vy * 0.25 : 40, t, 0.2);
-    this.roarG.gain.setTargetAtTime(on * s.boost * 0.22, t, 0.08);
+    this.roarG.gain.setTargetAtTime(on * s.boost * 0.1, t, 0.08);
     this.roarF.frequency.setTargetAtTime(700 + s.boost * 900 + w * 600, t, T);
     this.muffle.frequency.setTargetAtTime(s.paused ? 700 : 20000 - s.inCloud * 17500, t, 0.25);
 
@@ -229,10 +230,10 @@ export class Sound {
     const cut = 700 + this.bright * 1600 + this.energy * 500;
     for (const n of chord) {
       for (const d of [-9, 9]) {
-        const f = this.voice('sawtooth', NOTE(n), t, dur * 1.15, 0.022, { attack: 1.4, cutoff: cut, detune: d, dest: this.verb });
+        const f = this.voice('sawtooth', NOTE(n), t, dur * 1.15, 0.05, { attack: 1.4, cutoff: cut, detune: d, dest: this.verb });
         f.frequency.setValueAtTime(cut * 0.6, t);
         f.frequency.linearRampToValueAtTime(cut, t + dur * 0.5);
-        this.voice('sawtooth', NOTE(n), t, dur * 1.15, 0.016, { attack: 1.4, cutoff: cut, detune: d });
+        this.voice('sawtooth', NOTE(n), t, dur * 1.15, 0.038, { attack: 1.4, cutoff: cut, detune: d });
       }
     }
   }
