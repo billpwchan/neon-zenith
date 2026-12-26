@@ -421,7 +421,7 @@ async function boot() {
   const t0 = performance.now();
   let frames = 0;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // the first frame may have begun before `last` was read
     if (!warming) gov.tick(now - last); // frames that share the processor with the compiler say nothing about the GPU
     last = now;
     // the traffic moves to where this frame draws it before the car is moved and pushed out of it, or every
