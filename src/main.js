@@ -33,7 +33,7 @@ import { Lightning } from './atmos/lightning.js';
 import { buildRuns, buildShards, RunVisuals, RunBook } from './game/runs.js';
 import { Game } from './game/game.js';
 import { Attract } from './game/attract.js';
-import { Opening, ABOVE } from './game/opening.js';
+import { Opening } from './game/opening.js';
 import { Flight } from './ui/flight.js';
 import { Bot } from './debug/bot.js';
 import { cullChunks } from './city/instancing.js';
@@ -132,12 +132,12 @@ async function boot() {
   let fresh = !matchMedia('(prefers-reduced-motion: reduce)').matches && !['run', 'car', 'cam', 'fly', 'play', 'bot'].some((k) => params.has(k));
   try { fresh &&= !localStorage.getItem('nz.flown'); } catch { /* private window: it is always the first time */ }
   if (params.has('intro')) fresh = true;
-  // → the second it starts at: where the film is, or over the clouds for whoever has watched the climb behind the title
+  // → the second it starts at: where the film is for whoever set off on it, else in the street
   const firstRide = () => {
     if (!fresh) return null;
     fresh = false;
     try { localStorage.setItem('nz.flown', 1); } catch { /* the same */ }
-    return flight.on && chosen ? { at: flight.at, lens: flight.lens } : { at: flight.seen > ABOVE + 2 ? ABOVE : 0, lens: 1 };
+    return flight.on && chosen ? { at: flight.at, lens: flight.lens } : { at: 0, lens: 1 };
   };
   screens = new Screens(ui, {
     settings, runs: book, mapImage, input,
@@ -145,6 +145,7 @@ async function boot() {
     onStart: () => {
       if (!live && fresh) flight.board();
       play(`<span class="zh">${say('出發')}</span>FREE RIDE`, () => game.ride(), fresh && flight.on);
+      if (!live && fresh) flight.again();
     },
     onResume: () => (live ? game.pauseToggle() : screens.closePause()),
     onRun: (i) => play(`<span class="zh">${say(runs[i].zh)}</span>${runs[i].en}${rival?.i === i ? ` · ${say('對手')} TO BEAT ${fmtTime(rival.t)}` : ''}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),

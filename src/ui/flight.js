@@ -33,6 +33,11 @@ export class Flight {
     performance.mark('in');
   }
 
+  // the ride begins in the street, however far the film has got behind the title
+  again() {
+    if (this.on && this.v.currentTime > 3) this.v.currentTime = 0;
+  }
+
   get at() {
     return this.v?.isConnected ? this.v.currentTime : 0;
   }
@@ -42,9 +47,8 @@ export class Flight {
     return Math.min(1, (this.v?.videoWidth || 16) / (this.v?.videoHeight || 9) / (innerWidth / innerHeight));
   }
 
-  // the city is here: the film fades out over it, and remembers how much of it was seen
+  // the city is here: the film fades out over it
   leave() {
-    this.seen = Math.max(this.seen ?? 0, this.at);
     this.film?.classList.add('done');
     setTimeout(() => this.film?.remove(), 1300);
   }
