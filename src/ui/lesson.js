@@ -2,6 +2,8 @@
 // leans with the steering, sinks and rises with the lift, runs faster on the boost. Whoever waits learns to drive, and
 // the city then takes over with the hands already in place.
 // Everything moves by CSS transition, which goes on while the shaders keep the page's own thread busy.
+import { say } from './lang.js';
+
 const KEYS = [
   [['KeyW', 'W'], ['KeyS', 'S'], '油門 · 剎車', 'THRUST · BRAKE'],
   [['KeyA', 'A'], ['KeyD', 'D'], '轉向', 'STEER'],
@@ -19,9 +21,9 @@ export class Lesson {
       <div class="t-go">
         <div class="g-name"></div>
         ${touch
-          ? '<div class="g-cap left"><span class="zh">油門 · 轉向</span>THRUST · STEER</div><div class="g-cap right"><span class="zh">升降 · 加速</span>LIFT · BOOST</div>'
-          : `<div class="g-keys">${KEYS.map(([a, b, zh, en]) => `<div>${cap(a)}${cap(b)}<p><span class="zh">${zh}</span>${en}</p></div>`).join('')}</div>`}
-        <div class="g-wait"><div class="bar"><i></i></div><span class="st"><b>0%</b>城市就緒後自動開始<span class="en">STARTS BY ITSELF</span></span><button class="g-back"><span class="zh">返回</span>BACK</button></div>
+          ? `<div class="g-cap left"><span class="zh">${say('油門 · 轉向')}</span>THRUST · STEER</div><div class="g-cap right"><span class="zh">${say('升降 · 加速')}</span>LIFT · BOOST</div>`
+          : `<div class="g-keys">${KEYS.map(([a, b, zh, en]) => `<div>${cap(a)}${cap(b)}<p><span class="zh">${say(zh)}</span>${en}</p></div>`).join('')}</div>`}
+        <div class="g-wait"><div class="bar"><i></i></div><span class="st"><b>0%</b>${say('城市就緒後自動開始')}<span class="en">STARTS BY ITSELF</span></span><button class="g-back"><span class="zh">${say('返回')}</span>BACK</button></div>
       </div>`);
     this.el = title.querySelector('.t-go');
     this.caps = new Map([...this.el.querySelectorAll('kbd')].map((k) => [k.dataset.c, k]));

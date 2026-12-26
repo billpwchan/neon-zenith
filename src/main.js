@@ -42,6 +42,7 @@ import { Input } from './core/input.js';
 import { quickLine, remember, watchDownload, PHONE, MB } from './core/line.js';
 import { buildHeightmap } from './city/heightmap.js';
 import { createRain } from './atmos/rain.js';
+import { say } from './ui/lang.js';
 import { Traffic, TRAFFIC_FILES } from './life/traffic.js';
 import { SkyTraffic } from './life/skytraffic.js';
 
@@ -126,9 +127,9 @@ async function boot() {
   screens = new Screens(ui, {
     settings, runs: book, mapImage, input,
     onBack: () => { chosen = null; touchUi.show(false); },
-    onStart: () => play('<span class="zh">出發</span>FREE RIDE', () => game.startFree()),
+    onStart: () => play(`<span class="zh">${say('出發')}</span>FREE RIDE`, () => game.startFree()),
     onResume: () => (live ? game.pauseToggle() : screens.closePause()),
-    onRun: (i) => play(`<span class="zh">${runs[i].zh}</span>${runs[i].en}${rival?.i === i ? ` · 對手 TO BEAT ${fmtTime(rival.t)}` : ''}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
+    onRun: (i) => play(`<span class="zh">${say(runs[i].zh)}</span>${runs[i].en}${rival?.i === i ? ` · ${say('對手')} TO BEAT ${fmtTime(rival.t)}` : ''}`, () => { if (game.state === 'loading') game.startFree(); game.startRun(i); }),
     onReset: () => game?.reset(),
     onEndRun: () => game?.endRun(),
     onWaypoint: (x, z) => game?.setWaypoint(x, z),
@@ -155,7 +156,7 @@ async function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   await renderer.init();
   keepStill(renderer);
-  await progress(0.08, 'LOADING THE CITY · 載入城市');
+  await progress(0.08, `LOADING THE CITY · ${say('載入城市')}`);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 12000);
@@ -164,7 +165,7 @@ async function boot() {
 
   let total = MB.light;
   quickLine.then((quick) => { if (quick) total = MB.full; });
-  const unwatch = watchDownload((mb) => progress(0.08 + 0.62 * Math.min(1, mb / total), `LOADING THE CITY · 載入城市　${Math.min(total, Math.round(mb))} / ${total} MB`));
+  const unwatch = watchDownload((mb) => progress(0.08 + 0.62 * Math.min(1, mb / total), `LOADING THE CITY · ${say('載入城市')}　${Math.min(total, Math.round(mb))} / ${total} MB`));
   // the cars are built after the city; sent for now, they come from the browser's cache then
   const later = ['/models/kite.glb', ...TRAFFIC_FILES].map((u) => fetch(u).then((r) => r.arrayBuffer()).catch(() => null));
   const [tex, kits, shopKitData, districtData] = await Promise.all([loadTextures(), loadFacadeKits(), loadShopKit(), loadDistrict(renderer), ...later]);
@@ -174,7 +175,7 @@ async function boot() {
   scene.environmentIntensity = 0.1;
   scene.environmentRotation.y = 1.2;
 
-  await progress(0.72, 'RAISING THE CITY · 生成城市');
+  await progress(0.72, `RAISING THE CITY · ${say('生成城市')}`);
   const lightmap = buildLightmap(city);
   // inside Temple Street the light at street level is Blender's; the consumers scale this map by ~2.4 against albedo
   lightmap.district = { ground: districtData.ground, uv: groundUV, inside: insideRegion, scale: EXPO / 2.4 };
@@ -212,7 +213,7 @@ async function boot() {
   const sky2 = new SkyTraffic(city);
   scene.add(sky2.group);
 
-  await progress(0.8, 'TRAFFIC AND WEATHER · 交通與天氣');
+  await progress(0.8, `TRAFFIC AND WEATHER · ${say('交通與天氣')}`);
   const hemi = new THREE.HemisphereLight(0x3a3060, 0x120a14, 0.35);
   scene.add(hemi);
   const moon = new THREE.DirectionalLight(0x8090c0, 0.25);
@@ -223,17 +224,18 @@ async function boot() {
   // Most of a frame goes by the shape, not the pixel: at a quarter of the size it took this city as long as at the whole.
   // So a slow machine leaves shapes out, once: fewer buildings with modelled fronts, the road's mirror every second
   // frame, the reflections on the car every fourth, half the rain
-  let probeEvery = 1, light = false;
-  const lighten = () => {
-    if (light) return;
-    light = true;
-    probeEvery = 4;
-    U.kitNear.value = 90;
-    ground.thrift();
-    rain.setQuality(0.45);
-    if (facadeKit.update(camera, true)) shopKit.list(U.kitCenter.value, facadeKit.sees);
-  };
-  const gov = new Governor((s) => post.setScale(s), { min: 0.5, max: 1, lighten });
+  // Measured with every draw made ten times: of a street frame's 45 ms the mirror took 13 and the modelled fronts 12.
+  let probeEvery = 1;
+  const relist = () => { if (facadeKit.update(camera, true)) shopKit.list(U.kitCenter.value, facadeKit.sees); };
+  const leaner = [
+    () => { probeEvery = 4; U.kitNear.value = 90; ground.thrift(); rain.setQuality(0.45); relist(); },
+    () => { U.kitNear.value = 65; facadeKit.thrift(); ground.thriftier(); relist(); },
+  ];
+  const lighten = () => { leaner.shift()?.(); return leaner.length > 0; };
+  // the ms the graphics card needs for a frame, whatever the display does: the middle one of the next five
+  let timed = null;
+  const cost = () => new Promise((give) => { const l = []; timed = (ms) => { if (l.push(ms) === 5) { timed = null; give(l.sort((a, b) => a - b)[2]); } }; });
+  const gov = new Governor((s) => post.setScale(s), { min: 0.5, max: 1, lighten, cost });
 
   const probe = createReflectionProbe(128);
   const model = createKiteModel(probe.texture);
@@ -362,7 +364,7 @@ async function boot() {
   // clouds, rain, sky traffic and the race rings are see-through sheets seen from both sides. three draws those twice,
   // back then front, in a way compileAsync does not prepare. They are flat or only add light, so once looks the same
   scene.traverse((o) => { for (const m of [].concat(o.material ?? [])) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; });
-  await progress(0.86, 'COMPILING SHADERS · 編譯著色器');
+  await progress(0.86, `COMPILING SHADERS · ${say('編譯著色器')}`);
   // the pass gives its depth texture this type when it first draws. Compiled before that, all 286 pipelines were for
   // another depth format and none was used: the first frame built them again, in one go, on the spot
   // The mirror and the probe get the same type: a pipeline is made for one depth format, and with their own (24 bits) each
@@ -376,13 +378,20 @@ async function boot() {
   const mirror = () => compile(ground.reflRT, ground.mirrorCam, 0, LANES);
   if (performance.now() - began < 3000) { await mirror(); ground.shine(-1500); }
   performance.mark('built');
-  await progress(0.95, 'IGNITION · 點火');
+  await progress(0.95, `IGNITION · ${say('點火')}`);
   everything(() => { ground.updateReflection(renderer, scene, camera); post.render(); });
   district.update(camera);
   // How fast is this machine? The opening view, drawn and waited for, before anybody is in it: the quickest of a few,
   // since whatever else it is busy with only ever adds. At two sizes, which tells what goes by the pixel
-  const queue = renderer.backend.device?.queue;
-  if (queue && settings.quality === 'auto') {
+  const { device, gl } = renderer.backend;
+  const drawn = async () => { // the graphics card has finished what it was given
+    if (device) return device.queue.onSubmittedWorkDone();
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), turn = new MessageChannel();
+    gl.flush();
+    while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise((r) => { turn.port1.onmessage = r; turn.port2.postMessage(0); }); // its answer changes only between tasks
+    gl.deleteSync(fence);
+  };
+  if (settings.quality === 'auto') {
     if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })); // everything else is done by now
     const time = async (n) => {
       let best = Infinity;
@@ -391,7 +400,7 @@ async function boot() {
         const t = performance.now();
         ground.updateReflection(renderer, scene, camera);
         post.render();
-        await queue.onSubmittedWorkDone();
+        await drawn();
         best = Math.min(best, performance.now() - t);
       }
       return best;
@@ -401,7 +410,7 @@ async function boot() {
       gov.setScale(0.5);
       let low = await time(3);
       const fill = Math.max(0.5, (full - low) / 0.75);
-      if (low > 18) { lighten(); low = await time(3); }
+      while (low > 18 && leaner.length) { lighten(); low = await time(3); }
       const still = Math.max(0, low - fill / 4);
       window.__ms = low;
       gov.setScale(Math.sqrt(Math.max(13 - still, still * 0.3) / fill));
@@ -456,8 +465,10 @@ async function boot() {
     if (probed && frames++ % probeEvery === 0) probe.update(renderer, scene, kite.model.position, [kite.model, rain.group, sky2.group], 1);
     if (print?.done) printOver();
     if (print) printSize();
+    const began = performance.now(), tell = timed;
     ground.updateReflection(renderer, scene, camera);
     post.render();
+    if (tell) drawn().then(() => tell(performance.now() - began));
     if (print) printCopy();
   }
   renderer.setAnimationLoop(frame);
@@ -486,7 +497,7 @@ async function boot() {
   });
   if (touch) game.touchUi = touchUi;
 
-  window.__nz = { renderer, scene, camera, post, gov, city, lightmap, fly, U, ground, facadeKit, shopKit, district, kite, rig, input, traffic, game, runs, shards, sound, hud, screens, ready: true, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl' };
+  window.__nz = { lighten, renderer, scene, camera, post, gov, city, lightmap, fly, U, ground, facadeKit, shopKit, district, kite, rig, input, traffic, game, runs, shards, sound, hud, screens, ready: true, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl' };
 }
 
 boot().catch((e) => {

@@ -1,5 +1,7 @@
 // Touch: a stick for throttle and steering on the left, climb/descend and boost on the right, menu buttons top right.
 // A laptop whose screen takes touches has a keyboard first: it gets these once a finger is really used (main.js)
+import { say } from './lang.js';
+
 export function isTouch() {
   return matchMedia('(pointer: coarse)').matches;
 }
@@ -12,7 +14,7 @@ export function createTouch(root, input) {
         <div class="tbtn" data-k="up">UP</div><div class="tbtn" data-k="boost">BOOST</div>
         <div class="tbtn" data-k="down">DOWN</div><div class="tbtn" data-k="cam">CAM</div>
       </div>
-      <div class="tmenu"><div class="tbtn zh" data-k="photo">影</div><div class="tbtn" data-k="map">MAP</div><div class="tbtn" data-k="menu">☰</div></div>
+      <div class="tmenu"><div class="tbtn zh" data-k="photo">${say('影')}</div><div class="tbtn" data-k="map">MAP</div><div class="tbtn" data-k="menu">☰</div></div>
     </div>`);
   const el = root.querySelector('#touch');
   const stick = el.querySelector('.stick'), knob = stick.querySelector('i');

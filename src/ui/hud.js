@@ -3,6 +3,7 @@
 import { MAP, toMap } from './citymap.js';
 import { SKY_ALT } from '../life/skytraffic.js';
 import { CITY } from '../city/layout.js';
+import { say } from './lang.js';
 
 const DPR = Math.min(2, window.devicePixelRatio || 1);
 const CYAN = '#3be8ff', MAG = '#ff3df2', AMBER = '#ffb547', INK = 'rgba(232,240,255,0.92)', DIM = 'rgba(190,205,235,0.55)', FAINT = 'rgba(190,205,235,0.22)';
@@ -35,7 +36,7 @@ export class Hud {
           <div class="h-spd">0</div>
           <div class="h-unit">KM/H</div>
         </div>
-        <div class="h-shards"><span class="gem"></span>SHARDS <span class="zh">晶片</span><b>0/0</b></div>
+        <div class="h-shards"><span class="gem"></span>SHARDS <span class="zh">${say('晶片')}</span><b>0/0</b></div>
         <div class="h-run hidden"><div class="rn"><span class="zh"></span><span class="en"></span></div><div class="rt">00:00.00</div><div class="rg">GATE <b>0/0</b></div><div class="rv"></div><div class="rd"></div></div>
         <div class="h-toast"></div>
         <div class="h-count hidden"></div>
@@ -77,7 +78,7 @@ export class Hud {
   show(on) { this.el.classList.toggle('off', !on); }
 
   setHints(touch) {
-    const items = touch ? [] : [['W S', '油門 THRUST'], ['A D', '轉向 STEER'], ['SPACE C', '升降 LIFT'], ['SHIFT', '加速 BOOST'], ['V', '鏡頭 CAMERA'], ['M', '地圖 MAP'], ['P', '影相 PHOTO'], ['ESC', '選單 MENU']];
+    const items = touch ? [] : [['W S', '油門', 'THRUST'], ['A D', '轉向', 'STEER'], ['SPACE C', '升降', 'LIFT'], ['SHIFT', '加速', 'BOOST'], ['V', '鏡頭', 'CAMERA'], ['M', '地圖', 'MAP'], ['P', '影相', 'PHOTO'], ['ESC', '選單', 'MENU']].map(([k, a, b]) => [k, `${say(a)} ${b}`]);
     this.hints.innerHTML = items.map(([k, t]) => `<span><span class="key">${k}</span>${t}</span>`).join('');
     this.hints.classList.remove('fade');
     clearTimeout(this.hintTimer);
@@ -129,9 +130,9 @@ export class Hud {
   setRun(run, rival = null) {
     this.run.classList.toggle('hidden', !run);
     if (!run) return;
-    this.runZh.textContent = run.zh;
+    this.runZh.textContent = say(run.zh);
     this.runEn.textContent = run.en;
-    this.runV.innerHTML = rival ? `<span class="zh">對手</span>TO BEAT <b>${fmtTime(rival)}</b>` : '';
+    this.runV.innerHTML = rival ? `<span class="zh">${say('對手')}</span>TO BEAT <b>${fmtTime(rival)}</b>` : '';
   }
 
   updateRun(time, gate, total, delta) {
@@ -154,7 +155,7 @@ export class Hud {
     const fb = s.boost;
     if (Math.abs(fb - (this.last.fb ?? -1)) > 0.01) { this.arcB.setAttribute('d', this.arcPath(fb, 58)); this.arcB.style.opacity = fb > 0.01 ? 1 : 0; this.last.fb = fb; }
     const mode = s.mode === 'air' ? (s.lane ? ['航道', `SKY LANE ${s.lane}`] : ['空中', 'AIRBORNE']) : ['地面', 'STREET'];
-    if (mode[1] !== this.last.mode) { this.modeZh.textContent = mode[0]; this.modeEn.textContent = mode[1]; this.last.mode = mode[1]; }
+    if (mode[1] !== this.last.mode) { this.modeZh.textContent = say(mode[0]); this.modeEn.textContent = mode[1]; this.last.mode = mode[1]; }
     if (s.district && s.district.en !== this.last.district) {
       this.dZh.textContent = s.district.zh; this.dEn.textContent = s.district.en; this.last.district = s.district.en;
     }
@@ -218,7 +219,7 @@ export class Hud {
       for (let y = Math.floor(c0 / 7) * 7; y < c1; y += 7) { g.moveTo(40, y); g.lineTo(52, y + 8); }
       g.stroke();
       g.fillStyle = DIM; g.font = '9px "Oxanium Variable"'; g.textAlign = 'left';
-      g.fillText('雲層 CLOUD', 46, Math.max(14, Math.min(H - 6, c1 - 4)));
+      g.fillText(`${say('雲層')} CLOUD`, 46, Math.max(14, Math.min(H - 6, c1 - 4)));
     }
     // ground under the craft: a line with a short hatched band beneath
     const gy = yOf(s.groundY);

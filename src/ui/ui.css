@@ -42,6 +42,14 @@
 #ui { font-family: var(--display); color: var(--ink); user-select: none; -webkit-user-select: none; }
 #ui * { box-sizing: border-box; }
 .zh { font-family: var(--zh); letter-spacing: 0.08em; }
+/* Japanese (src/ui/lang.js) in the reader's own face; the four characters of the name keep theirs */
+:root:lang(ja) {
+  --display: 'Oxanium Variable', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+  --zh: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+  --zh-serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP', serif;
+}
+:root:lang(ja) .t-zh { font-family: 'Zenith Sung', serif; }
+:root:lang(ja) .btn .zh, :root:lang(ja) .sheet h2 .zh, :root:lang(ja) .runc .nm .zh { letter-spacing: 0.06em; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .hidden { display: none !important; }
 .layer { position: absolute; inset: 0; pointer-events: none; }
@@ -247,7 +255,10 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 12p
 input[type='range']::-moz-range-thumb { width: 12px; height: 12px; background: var(--cyan); border: 0; border-radius: 0; }
 .ctl { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 26px; font-size: 12px; letter-spacing: 0.1em; }
 .ctl div { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(150, 225, 255, 0.07); color: var(--ink-dim); }
-.ctl div span:last-child { color: var(--ink); }
+.ctl div span:last-child { color: var(--ink); text-align: right; }
+.ctl div span:first-child { white-space: nowrap; margin-right: 12px; }
+:root:lang(ja) .ctl { letter-spacing: 0.04em; }
+.ctl div:last-child { grid-column: 1 / -1; }
 .cred { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 26px; font-size: 12px; letter-spacing: 0.06em; }
 .cred > a { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid rgba(150, 225, 255, 0.07); color: var(--ink); text-decoration: none; }
 .cred > a:hover { color: #fff; }

@@ -1,6 +1,7 @@
 // The photograph: the interface steps aside, the car hangs in the air, a drag takes the camera round it and the wheel
 // (or two fingers) moves it in and out. The print carries where it was taken and the address of the city.
 import { isTouch } from './touch.js';
+import { say } from './lang.js';
 
 const SITE = 'https://zenith.billpwchan.art';
 const EDGE = 2560; // a print's long side on a computer; a phone prints the size of its screen
@@ -11,14 +12,14 @@ export class Photo {
     root.insertAdjacentHTML('beforeend', `
       <div id="photo" class="hidden">
         <div class="p-frame"></div>
-        <div class="p-tip">${isTouch() ? '拖動取景 DRAG TO FRAME · 雙指縮放 PINCH TO ZOOM' : '拖動取景 DRAG TO FRAME · 滾輪遠近 WHEEL TO ZOOM'}</div>
+        <div class="p-tip">${say(isTouch() ? '拖動取景 DRAG TO FRAME · 雙指縮放 PINCH TO ZOOM' : '拖動取景 DRAG TO FRAME · 滾輪遠近 WHEEL TO ZOOM')}</div>
         <div class="p-bar">
-          <button class="btn" data-p="back"><span class="zh">返回</span>BACK${isTouch() ? '' : ' · P'}</button>
+          <button class="btn" data-p="back"><span class="zh">${say('返回')}</span>BACK${isTouch() ? '' : ' · P'}</button>
           <button class="p-shutter" data-p="shoot" aria-label="Take the photograph"><i></i></button>
-          <button class="btn" data-p="link"><span class="zh">此地</span>LINK HERE</button>
+          <button class="btn" data-p="link"><span class="zh">${say('此地')}</span>LINK HERE</button>
         </div>
         <div class="p-print hidden"><img alt="Your photograph">
-          <div class="p-acts"><button class="btn primary" data-p="save"></button><button class="btn" data-p="again"><span class="zh">再影</span>ANOTHER</button></div>
+          <div class="p-acts"><button class="btn primary" data-p="save"></button><button class="btn" data-p="again"><span class="zh">${say('再影')}</span>ANOTHER</button></div>
         </div>
       </div>`);
     this.el = root.querySelector('#photo');
@@ -84,7 +85,7 @@ export class Photo {
     try {
       if (navigator.share && isTouch()) { await navigator.share({ title: 'Neon Zenith 霓虹天頂', url: this.url() }); return; }
       await navigator.clipboard.writeText(this.url());
-      btn.innerHTML = '<span class="zh">已複製</span>LINK COPIED';
+      btn.innerHTML = `<span class="zh">${say('已複製')}</span>LINK COPIED`;
       setTimeout(() => { btn.innerHTML = old; }, 2200);
     } catch { /* the sheet was dismissed, or the clipboard refused */ }
   }
@@ -102,7 +103,7 @@ export class Photo {
     const d = new Date(), two = (n) => String(n).padStart(2, '0');
     this.file = new File([blob], `neon-zenith-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.jpg`, { type: 'image/jpeg' });
     this.sheet = isTouch() && !!navigator.canShare?.({ files: [this.file] });
-    this.save.innerHTML = this.sheet ? '<span class="zh">分享</span>SHARE' : '<span class="zh">儲存</span>SAVE';
+    this.save.innerHTML = this.sheet ? `<span class="zh">${say('分享')}</span>SHARE` : `<span class="zh">${say('儲存')}</span>SAVE`;
     const img = this.printEl.querySelector('img');
     URL.revokeObjectURL(img.src);
     img.src = URL.createObjectURL(blob);

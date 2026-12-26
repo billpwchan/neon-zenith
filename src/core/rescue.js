@@ -4,13 +4,18 @@
 // fewer pixels do not help (a display held at 30 fps, a machine short of something else) and gives the sharpness back.
 const WINDOW = 1200; // ms of frames behind each judgement
 const CAPPED = 36; // up to here it may be a display held at 30 fps, which nothing left out will speed up
+const FITS = 15; // ms: a card that is done sooner than this is waiting for the display
 const SLOW = 30; // a median frame longer than this is a machine in trouble, not one a small step will settle
 
 export class Rescue {
-  // lighten(): one-off savings beyond the scale, for a machine still in trouble at the lowest one
-  constructor(gov, lighten = null) {
+  // lighten(): leaves one more thing out of the scene, for a machine still in trouble at the lowest scale, and says
+  // whether there is more to leave out. cost(): resolves to the ms the card itself needs for a frame, which tells a
+  // display held at 30 fps from a card that just misses 60
+  constructor(gov, lighten = null, cost = null) {
     this.gov = gov;
     this.lighten = lighten;
+    this.cost = cost;
+    this.asking = false;
     this.dts = [];
     this.sum = 0;
     this.wait = 4000; // the first frames compile and upload, and say nothing about the machine
@@ -25,6 +30,7 @@ export class Rescue {
 
   // true while the scale is being held and the governor should leave it alone
   tick(dtMs) {
+    if (this.asking) return true;
     if (this.hold > 0) { this.hold -= dtMs; return true; }
     if (this.wait > 0) { this.wait -= dtMs; return false; }
     this.dts.push(dtMs);
@@ -39,16 +45,15 @@ export class Rescue {
     if (from <= g.minScale + 0.005) {
       if (++this.floor < 2) return false;
       this.floor = 0;
-      if (this.top.scale > from + 0.15 && mid > this.top.mid * 0.8) {
-        // far fewer pixels and hardly a faster frame: they were not what it was short of
-        g.setScale(g.maxScale);
-        this.hold = this.holdFor;
-        this.holdFor *= 2;
-        this.top = null;
-        if (mid > CAPPED) this.save();
+      // far fewer pixels and hardly a faster frame: they were not what it was short of
+      const flat = this.top.scale > from + 0.15 && mid > this.top.mid * 0.8;
+      if (flat && mid <= CAPPED && this.lighten && this.cost) {
+        this.asking = true;
+        this.cost().then((ms) => { this.asking = false; if (ms <= FITS || !this.save()) this.sharp(); });
         return true;
       }
-      if (mid > CAPPED) this.save();
+      if (!(flat && mid <= CAPPED) && this.save()) return false;
+      if (flat) { this.sharp(); return true; }
     } else if (this.bad >= 2) {
       this.bad = 0;
       g.setScale(from * Math.max(0.5, Math.min(0.88, Math.sqrt(16 / mid))));
@@ -57,10 +62,18 @@ export class Rescue {
     return false;
   }
 
+  // all the sharpness back, and left alone for a while
+  sharp() {
+    this.gov.setScale(this.gov.maxScale);
+    this.hold = this.holdFor;
+    this.holdFor *= 2;
+    this.top = null;
+  }
+
   save() {
-    if (!this.lighten) return;
-    this.lighten();
-    this.lighten = null;
+    if (!this.lighten) return false;
+    if (!this.lighten()) this.lighten = null;
     this.rest(1000);
+    return true;
   }
 }

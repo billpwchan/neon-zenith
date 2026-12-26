@@ -4,6 +4,7 @@ import { fmtTime } from './hud.js';
 import { CITY } from '../city/layout.js';
 import { isTouch } from './touch.js';
 import { Lesson } from './lesson.js';
+import { JA, say } from './lang.js';
 
 const CONTROLS = [
   ['油門 / 剎車 Thrust / brake', 'W / S'],
@@ -36,7 +37,7 @@ const TOUCH = [
 
 const REPO = 'https://github.com/billpwchan/neon-zenith';
 const SITE = 'https://zenith.billpwchan.art';
-const WORLDS = `<div class="worlds"><span class="zh">其他世界</span>OTHER WORLDS${[['sakura', 'SAKURA FANTASY'], ['halcyon', 'HALCYON'], ['utsuroi', 'UTSUROI']]
+const WORLDS = `<div class="worlds"><span class="zh">${say('其他世界')}</span>OTHER WORLDS${[['sakura', 'SAKURA FANTASY'], ['halcyon', 'HALCYON'], ['utsuroi', 'UTSUROI']]
   .map(([h, name]) => `<a href="https://${h}.billpwchan.art/?ref=w-zenith" target="_blank" rel="noopener">${name}</a>`).join('')}</div>`;
 
 // third-party models in the build, and what each licence asks
@@ -53,6 +54,13 @@ const CREDITS = [
   ['Japanese Vending Machine', 'filadog', 'CC BY 4.0', '4768555100004c75b5167d1aa02c683b', 'Temple Street'],
 ];
 
+// how it stands against the time somebody sent
+function duel(time, rival) {
+  const won = time < rival, by = Math.abs(time - rival).toFixed(2);
+  if (JA) return `<span class="zh">${won ? `勝ち ${by} 秒差` : `あと ${by} 秒`}</span>${won ? '届いた記録を抜きました' : `届いた記録は ${fmtTime(rival)}`}`;
+  return `<span class="zh">${won ? '贏咗' : '仲差'} ${by} 秒</span>${won ? `${by} S FASTER THAN THE TIME YOU WERE SENT` : `${by} S OFF THE TIME YOU WERE SENT, ${fmtTime(rival)}`}`;
+}
+
 export class Screens {
   constructor(root, { settings, runs, onStart, onResume, onRun, onSetting, onReset, onWaypoint, onEndRun, onUi, onSaid, onBack, mapImage, input }) {
     this.root = root;
@@ -65,19 +73,19 @@ export class Screens {
     root.insertAdjacentHTML('beforeend', `
       <div id="title" class="hidden">
         <div class="t-wrap">
-          <div class="t-kicker">KOWLOON · 2077 · 雨夜</div>
+          <div class="t-kicker">KOWLOON · 2077 · ${say('雨夜')}</div>
           <div class="t-zh"><span>霓</span><span>虹</span><span>天</span><span>頂</span></div>
           <div class="t-en">NEON ZENITH</div>
-          <div class="t-tag">A vertical city in the rain. Drive the market streets, ride the sky lanes, break through the cloud deck and land on the Zenith, 1,418 metres up.<br><span class="zh">雨中的垂直城市 — 由街市飛上雲端。</span></div>
+          <div class="t-tag">${JA ? '<span class="zh">雨の夜の垂直都市。夜市の通りを走り、空の車線に乗り、<br>雲を突き抜けて、高さ 1,418 メートルの天頂へ。</span>' : 'A vertical city in the rain. Drive the market streets, ride the sky lanes, break through the cloud deck and land on the Zenith, 1,418 metres up.<br><span class="zh">雨中的垂直城市 — 由街市飛上雲端。</span>'}</div>
           <div class="t-menu">
-            <button class="btn primary" data-act="start"><span class="zh">出發</span>FREE RIDE</button>
-            <button class="btn" data-act="runs"><span class="zh">賽道</span>RUNS</button>
-            <button class="btn" data-act="settings"><span class="zh">設定</span>SETTINGS</button>
-            <button class="btn" data-act="controls"><span class="zh">操作</span>CONTROLS</button>
-            <button class="btn" data-act="credits"><span class="zh">鳴謝</span>CREDITS</button>
-            <a class="btn ghost" href="${REPO}" target="_blank" rel="noopener"><span class="zh">源碼</span>GITHUB ★</a>
+            <button class="btn primary" data-act="start"><span class="zh">${say('出發')}</span>FREE RIDE</button>
+            <button class="btn" data-act="runs"><span class="zh">${say('賽道')}</span>RUNS</button>
+            <button class="btn" data-act="settings"><span class="zh">${say('設定')}</span>SETTINGS</button>
+            <button class="btn" data-act="controls"><span class="zh">${say('操作')}</span>CONTROLS</button>
+            <button class="btn" data-act="credits"><span class="zh">${say('鳴謝')}</span>CREDITS</button>
+            <a class="btn ghost" href="${REPO}" target="_blank" rel="noopener"><span class="zh">${say('源碼')}</span>GITHUB ★</a>
           </div>
-          ${isTouch() ? '' : '<div class="t-press">PRESS ENTER</div>'}
+          ${isTouch() ? '' : `<div class="t-press">${say('PRESS ENTER')}</div>`}
           <div class="t-wait"><div class="bar"><i></i></div><span class="st"></span></div>
         </div>
         <div class="t-foot">WEBGPU · THREE.JS · LIT IN BLENDER CYCLES<br>POLY HAVEN CC0 · MODELS CC BY · FONTS OFL</div>
@@ -86,15 +94,15 @@ export class Screens {
       <div id="mapscreen" class="screen hidden">
         <canvas></canvas>
         <div class="map-legend">
-          <h3><span class="zh">地圖</span>CITY MAP</h3>
-          <div><i style="background:#3be8ff;transform:rotate(45deg)"></i>YOU · 你</div>
-          <div><i style="background:#ffb547;border-radius:50%"></i>RUN START · 賽道起點</div>
-          <div><i style="background:#ff3df2;transform:rotate(45deg)"></i>SHARD · 晶片</div>
-          <div><i style="background:#ff3df2;border-radius:50%"></i>THE ZENITH · 天頂</div>
-          <div><i style="border:1px solid #3be8ff"></i>WAYPOINT · 導航點</div>
+          <h3><span class="zh">${say('地圖')}</span>CITY MAP</h3>
+          <div><i style="background:#3be8ff;transform:rotate(45deg)"></i>YOU · ${say('你')}</div>
+          <div><i style="background:#ffb547;border-radius:50%"></i>RUN START · ${say('賽道起點')}</div>
+          <div><i style="background:#ff3df2;transform:rotate(45deg)"></i>SHARD · ${say('晶片')}</div>
+          <div><i style="background:#ff3df2;border-radius:50%"></i>THE ZENITH · ${say('天頂')}</div>
+          <div><i style="border:1px solid #3be8ff"></i>WAYPOINT · ${say('導航點')}</div>
         </div>
-        <button class="btn map-close interactive" data-act="closemap"><span class="zh">關閉</span>CLOSE · M</button>
-        <div class="map-tip">CLICK TO SET A WAYPOINT · DRAG TO PAN · WHEEL TO ZOOM</div>
+        <button class="btn map-close interactive" data-act="closemap"><span class="zh">${say('關閉')}</span>CLOSE · M</button>
+        <div class="map-tip">${say('CLICK TO SET A WAYPOINT · DRAG TO PAN · WHEEL TO ZOOM')}</div>
       </div>
       <div id="results" class="screen hidden"><div class="sheet"></div></div>`);
     this.title = root.querySelector('#title');
@@ -214,45 +222,45 @@ export class Screens {
     const seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button class="${String(s[k]) === String(v) ? 'on' : ''}" data-act="set" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</span>`;
     const slider = (k, min, max, step) => `<span class="val">${s[k]}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${s[k]}" data-k="${k}">`;
     const tabs = `<div class="tabs">
-      <button class="btn ${tab === 'menu' ? 'sel' : ''}" data-act="menu"><span class="zh">暫停</span>PAUSED</button>
-      <button class="btn ${tab === 'runs' ? 'sel' : ''}" data-act="runs"><span class="zh">賽道</span>RUNS</button>
-      <button class="btn ${tab === 'settings' ? 'sel' : ''}" data-act="settings"><span class="zh">設定</span>SETTINGS</button>
-      <button class="btn ${tab === 'controls' ? 'sel' : ''}" data-act="controls"><span class="zh">操作</span>CONTROLS</button>
-      <button class="btn ${tab === 'credits' ? 'sel' : ''}" data-act="credits"><span class="zh">鳴謝</span>CREDITS</button></div>`;
+      <button class="btn ${tab === 'menu' ? 'sel' : ''}" data-act="menu"><span class="zh">${say('暫停')}</span>PAUSED</button>
+      <button class="btn ${tab === 'runs' ? 'sel' : ''}" data-act="runs"><span class="zh">${say('賽道')}</span>RUNS</button>
+      <button class="btn ${tab === 'settings' ? 'sel' : ''}" data-act="settings"><span class="zh">${say('設定')}</span>SETTINGS</button>
+      <button class="btn ${tab === 'controls' ? 'sel' : ''}" data-act="controls"><span class="zh">${say('操作')}</span>CONTROLS</button>
+      <button class="btn ${tab === 'credits' ? 'sel' : ''}" data-act="credits"><span class="zh">${say('鳴謝')}</span>CREDITS</button></div>`;
     let body = '';
     if (tab === 'menu') {
       body = `<div class="runs">
-        <div class="runc" data-act="resume"><div class="ix">▶</div><div class="nm"><span class="zh">繼續</span><small>RESUME${isTouch() ? '' : ' · ESC'}</small></div><div></div></div>
+        <div class="runc" data-act="resume"><div class="ix">▶</div><div class="nm"><span class="zh">${say('繼續')}</span><small>RESUME${isTouch() ? '' : ' · ESC'}</small></div><div></div></div>
         ${this.inRun
-          ? `<div class="runc" data-act="reset"><div class="ix">↺</div><div class="nm"><span class="zh">重新開始</span><small>RESTART RUN · R</small></div><div></div></div>
-        <div class="runc" data-act="endrun"><div class="ix">×</div><div class="nm"><span class="zh">結束賽道</span><small>END RUN</small></div><div></div></div>`
-          : `<div class="runc" data-act="reset"><div class="ix">↺</div><div class="nm"><span class="zh">返回街道</span><small>BACK TO THE STREET · R</small></div><div></div></div>`}
-        ${this.cb.onPhoto ? `<div class="runc" data-act="photo"><div class="ix zh">影</div><div class="nm"><span class="zh">影相</span><small>TAKE A PHOTO${isTouch() ? '' : ' · P'}</small></div><div></div></div>` : ''}
+          ? `<div class="runc" data-act="reset"><div class="ix">↺</div><div class="nm"><span class="zh">${say('重新開始')}</span><small>RESTART RUN · R</small></div><div></div></div>
+        <div class="runc" data-act="endrun"><div class="ix">×</div><div class="nm"><span class="zh">${say('結束賽道')}</span><small>END RUN</small></div><div></div></div>`
+          : `<div class="runc" data-act="reset"><div class="ix">↺</div><div class="nm"><span class="zh">${say('返回街道')}</span><small>BACK TO THE STREET · R</small></div><div></div></div>`}
+        ${this.cb.onPhoto ? `<div class="runc" data-act="photo"><div class="ix zh">${say('影')}</div><div class="nm"><span class="zh">${say('影相')}</span><small>TAKE A PHOTO${isTouch() ? '' : ' · P'}</small></div><div></div></div>` : ''}
       </div>${WORLDS}`;
     } else if (tab === 'runs') {
       body = `<div class="runs">${this.runs.list.map((r, i) => {
         const best = this.runs.best(i);
         const medal = best ? this.runs.medal(i, best) : null;
-        return `<div class="runc" data-act="run" data-i="${i}"><div class="ix">0${i + 1}</div><div class="nm"><span class="zh">${r.zh}</span><small>${r.en}</small><div class="ds">${r.desc}</div></div>
+        return `<div class="runc" data-act="run" data-i="${i}"><div class="ix">0${i + 1}</div><div class="nm"><span class="zh">${say(r.zh)}</span><small>${r.en}</small><div class="ds">${say(r.desc)}</div></div>
           <div class="bt">${best ? `<b>${fmtTime(best)}${medal ? `<span class="medal ${medal}"></span>` : ''}</b>BEST` : `<b>—</b>GOLD ${fmtTime(r.medals[0])}`}</div></div>`;
       }).join('')}</div>`;
     } else if (tab === 'settings') {
       body = `
-        <div class="row"><span><span class="zh">畫質</span>QUALITY</span>${seg('quality', [['auto', 'AUTO'], ['high', 'HIGH'], ['medium', 'MEDIUM'], ['low', 'LOW']])}</div>
-        <div class="row"><span><span class="zh">雨量</span>RAIN</span>${seg('rain', [[1, 'STORM'], [0.6, 'STEADY'], [0.25, 'DRIZZLE'], [0, 'OFF']])}</div>
-        <div class="row"><span><span class="zh">主音量</span>MASTER VOLUME</span><span>${slider('volume', 0, 1, 0.05)}</span></div>
-        <div class="row"><span><span class="zh">音樂</span>MUSIC</span><span>${slider('music', 0, 1, 0.05)}</span></div>
-        <div class="row"><span><span class="zh">視野</span>FIELD OF VIEW</span><span>${slider('fov', 50, 80, 1)}</span></div>
-        <div class="row"><span><span class="zh">介面</span>HUD</span>${seg('hud', [[1, 'ON'], [0, 'OFF']])}</div>
-        <div class="row"><span><span class="zh">鏡頭晃動</span>CAMERA SHAKE</span>${seg('shake', [[1, 'ON'], [0, 'OFF']])}</div>`;
+        <div class="row"><span><span class="zh">${say('畫質')}</span>QUALITY</span>${seg('quality', [['auto', 'AUTO'], ['high', 'HIGH'], ['medium', 'MEDIUM'], ['low', 'LOW']])}</div>
+        <div class="row"><span><span class="zh">${say('雨量')}</span>RAIN</span>${seg('rain', [[1, 'STORM'], [0.6, 'STEADY'], [0.25, 'DRIZZLE'], [0, 'OFF']])}</div>
+        <div class="row"><span><span class="zh">${say('主音量')}</span>MASTER VOLUME</span><span>${slider('volume', 0, 1, 0.05)}</span></div>
+        <div class="row"><span><span class="zh">${say('音樂')}</span>MUSIC</span><span>${slider('music', 0, 1, 0.05)}</span></div>
+        <div class="row"><span><span class="zh">${say('視野')}</span>FIELD OF VIEW</span><span>${slider('fov', 50, 80, 1)}</span></div>
+        <div class="row"><span><span class="zh">${say('介面')}</span>HUD</span>${seg('hud', [[1, 'ON'], [0, 'OFF']])}</div>
+        <div class="row"><span><span class="zh">${say('鏡頭晃動')}</span>CAMERA SHAKE</span>${seg('shake', [[1, 'ON'], [0, 'OFF']])}</div>`;
     } else if (tab === 'credits') {
       body = `<div class="cred">${CREDITS.map(([name, by, lic, id, use]) => `<a href="https://sketchfab.com/3d-models/${id}" target="_blank" rel="noopener"><span>${name}<small>${use}</small></span><span>${by}<small>${lic}</small></span></a>`).join('')}
         <p>Textures, air-conditioners, crates and bags: Poly Haven, CC0. Distant office facades: ambientCG, CC0. Fonts: Chiron Hei HK, Chiron Sung HK, Oxanium, JetBrains Mono, Monoton, Tilt Neon, Neonderthaw, LXGW WenKai TC, Noto Serif TC, under the SIL Open Font License. The models were re-exported and compressed for the web, and the building models sliced and rendered into facades; <a href="${REPO}/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a> has the details. Licences: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://openfontlicense.org" target="_blank" rel="noopener">SIL OFL 1.1</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>.</p>
-        <p class="src"><span class="zh">源碼</span>Neon Zenith is open source under the MIT licence: <a href="${REPO}" target="_blank" rel="noopener">github.com/billpwchan/neon-zenith</a> ★</p></div>`;
+        <p class="src"><span class="zh">${say('源碼')}</span>Neon Zenith is open source under the MIT licence: <a href="${REPO}" target="_blank" rel="noopener">github.com/billpwchan/neon-zenith</a> ★</p></div>`;
     } else {
-      body = `<div class="ctl">${(isTouch() ? TOUCH : CONTROLS).map(([a, k]) => `<div><span>${a}</span><span>${k}</span></div>`).join('')}</div>`;
+      body = `<div class="ctl">${(isTouch() ? TOUCH : CONTROLS).map(([a, k]) => `<div><span>${say(a)}</span><span>${say(k)}</span></div>`).join('')}</div>`;
     }
-    this.pauseSheet.innerHTML = `<h2><span class="zh">選單</span>NEON ZENITH</h2>${tabs}${body}`;
+    this.pauseSheet.innerHTML = `<h2><span class="zh">${say('選單')}</span>NEON ZENITH</h2>${tabs}${body}`;
     this.pauseSheet.querySelectorAll('input[type=range]').forEach((inp) => {
       inp.addEventListener('input', () => {
         this.settings[inp.dataset.k] = +inp.value;
@@ -371,28 +379,29 @@ export class Screens {
     const r = this.runs.list[i];
     const sheet = this.results.querySelector('.sheet');
     const names = ['GOLD', 'SILVER', 'BRONZE'];
-    sheet.innerHTML = `<h2><span class="zh">${r.zh}</span>${r.en}</h2>
-      <div class="sub">${newBest ? 'NEW BEST · 新紀錄' : 'RUN COMPLETE · 完成'}</div>
+    sheet.innerHTML = `<h2><span class="zh">${say(r.zh)}</span>${r.en}</h2>
+      <div class="sub">${newBest ? `NEW BEST · ${say('新紀錄')}` : `RUN COMPLETE · ${say('完成')}`}</div>
       <div class="big">${fmtTime(time)}</div>
       <div class="sub">BEST ${fmtTime(best)}</div>
-      ${rival ? `<div class="duel ${time < rival ? 'won' : ''}"><span class="zh">${time < rival ? '贏咗' : '仲差'} ${Math.abs(time - rival).toFixed(2)} 秒</span>${time < rival ? `${(rival - time).toFixed(2)} S FASTER THAN THE TIME YOU WERE SENT` : `${(time - rival).toFixed(2)} S OFF THE TIME YOU WERE SENT, ${fmtTime(rival)}`}</div>` : ''}
+      ${rival ? `<div class="duel ${time < rival ? 'won' : ''}">${duel(time, rival)}</div>` : ''}
       <div class="medalrow">${r.medals.map((m, k) => `<span class="${time <= m ? 'got' : ''}">${names[k]} ${fmtTime(m)}<span class="medal ${['gold', 'silver', 'bronze'][k]}" style="opacity:${time <= m ? 1 : 0.2}"></span></span>`).join('')}</div>
-      <div class="foot"><button class="btn" data-act="share" data-i="${i}" data-t="${time}" data-m="${medal || ''}"><span class="zh">${rival && time < rival ? '回敬' : '下戰書'}</span>${rival && time < rival ? 'SEND IT BACK' : 'CHALLENGE A FRIEND'}</button><button class="btn" data-act="retry" data-i="${i}"><span class="zh">再來</span>RETRY · R</button><button class="btn primary" data-act="closeres"><span class="zh">繼續</span>CONTINUE · ENTER</button></div>
-      <a class="src" href="${REPO}" target="_blank" rel="noopener"><span class="zh">源碼</span>OPEN SOURCE ON GITHUB ★</a>${WORLDS}`;
+      <div class="foot"><button class="btn" data-act="share" data-i="${i}" data-t="${time}" data-m="${medal || ''}"><span class="zh">${say(rival && time < rival ? '回敬' : '下戰書')}</span>${rival && time < rival ? 'SEND IT BACK' : 'CHALLENGE A FRIEND'}</button><button class="btn" data-act="retry" data-i="${i}"><span class="zh">${say('再來')}</span>RETRY · R</button><button class="btn primary" data-act="closeres"><span class="zh">${say('繼續')}</span>CONTINUE · ENTER</button></div>
+      <a class="src" href="${REPO}" target="_blank" rel="noopener"><span class="zh">${say('源碼')}</span>OPEN SOURCE ON GITHUB ★</a>${WORLDS}`;
     this.results.classList.remove('hidden');
   }
 
   // the link carries the time to beat and drops the reader straight into the same run
-  async shareRun(i, t, medal) {
+  async shareRun(i, time, medal) {
     const r = this.runs.list[i];
-    const url = `${SITE}/?run=${i}&t=${t.toFixed(2)}`;
-    const text = `${r.en} ${r.zh} · ${fmtTime(t)}${medal ? ` · ${medal.toUpperCase()}` : ''} in Neon Zenith. Beat it, in your browser:`;
+    const url = `${SITE}/?run=${i}&t=${time.toFixed(2)}`;
+    const mine = `${r.en} ${say(r.zh)} · ${fmtTime(time)}${medal ? ` · ${medal.toUpperCase()}` : ''}`;
+    const text = JA ? `『霓虹天頂 Neon Zenith』${mine}。ブラウザでこの記録に挑戦：` : `${mine} in Neon Zenith. Beat it, in your browser:`;
     const btn = this.results.querySelector('[data-act=share]');
     this.cb.onSaid?.('shared');
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Neon Zenith 霓虹天頂', text, url }); return; }
       await navigator.clipboard.writeText(`${text} ${url}`);
-      btn.innerHTML = '<span class="zh">已複製</span>LINK COPIED';
+      btn.innerHTML = `<span class="zh">${say('已複製')}</span>LINK COPIED`;
     } catch { /* share sheet dismissed or clipboard denied */ }
   }
 

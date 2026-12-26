@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { CITY, districtSeedAt, groundAt } from '../city/layout.js';
 import { SKY_ALT } from '../life/skytraffic.js';
 import { U } from '../core/shared.js';
+import { say } from '../ui/lang.js';
 
 const DEG = 180 / Math.PI;
 const bearingOf = (dx, dz) => ((Math.atan2(dx, -dz) * DEG) + 360) % 360;
@@ -215,7 +216,7 @@ export class Game {
     else if (a === 'camera') this.rig.cycle();
     else if (a === 'reset') this.reset();
     else if (a === 'horn') this.sound.horn();
-    else if (a === 'radio') { const on = this.sound.toggleRadio(); this.hud.toast(on ? '電台開' : '電台關', on ? 'RADIO ON · NEON FM 88.1' : 'RADIO OFF'); }
+    else if (a === 'radio') { const on = this.sound.toggleRadio(); this.hud.toast(say(on ? '電台開' : '電台關'), on ? 'RADIO ON · NEON FM 88.1' : 'RADIO OFF'); }
     else if (a === 'confirm' && this.nearRun !== null && this.nearRun !== undefined && !this.run) this.startRun(this.nearRun);
     else if (a === 'confirm' && this.clock < this.tipTill) this.photo.open();
   }
@@ -259,9 +260,9 @@ export class Game {
         this.sound.shard();
         const n = this.collected.size, N = this.shards.length;
         this.hud.setShards(n, N);
-        this.hud.toast('晶片', `SHARD ${n} / ${N}`, 'mag');
+        this.hud.toast(say('晶片'), `SHARD ${n} / ${N}`, 'mag');
         try { localStorage.setItem('nz.shards', JSON.stringify([...this.collected])); } catch {}
-        if (n === N) { this.hud.toast('全城點亮', 'THE CITY IS LIT', 'big mag'); this.radio(RADIO.shardsAll, true); }
+        if (n === N) { this.hud.toast(say('全城點亮'), 'THE CITY IS LIT', 'big mag'); this.radio(RADIO.shardsAll, true); }
       }
     }
   }
@@ -275,7 +276,7 @@ export class Game {
   radio(line, force) {
     if (!force && this.clock - this.lastRadio < 30) return;
     this.lastRadio = this.clock;
-    this.hud.radio(line[0], line[1], line[2]);
+    this.hud.radio(line[0], line[1], say(line[2]));
   }
 
   updateWorldFlags() {
@@ -306,8 +307,8 @@ export class Game {
         if (Math.hypot(k.pos.x - r.start.x, k.pos.z - r.start.z) < 12 && Math.abs(k.pos.y - r.start.y) < 10) this.nearRun = i;
       });
     }
-    this.hud.prompt(this.nearRun !== null ? `<span class="key">${this.touch ? 'TAP' : 'ENTER'}</span>開始<span class="zh">${this.runs[this.nearRun].zh}</span>START ${this.runs[this.nearRun].en}`
-      : this.clock < this.tipTill && !this.run ? `<span class="key">${this.touch ? 'TAP' : 'P'}</span>影相<span class="zh">此刻</span>TAKE A PHOTO` : null);
+    this.hud.prompt(this.nearRun !== null ? `<span class="key">${this.touch ? 'TAP' : 'ENTER'}</span>${say('開始')}<span class="zh">${say(this.runs[this.nearRun].zh)}</span>START ${this.runs[this.nearRun].en}`
+      : this.clock < this.tipTill && !this.run ? `<span class="key">${this.touch ? 'TAP' : 'P'}</span>${say('影相')}<span class="zh">${say('此刻')}</span>TAKE A PHOTO` : null);
   }
 
   updateHud(dt, c) {
@@ -333,7 +334,7 @@ export class Game {
     if (this.waypoint) {
       mapMarkers.push({ x: this.waypoint.x, z: this.waypoint.z, color: '#3be8ff', shape: 'ring', pin: true });
       markers.push({ bearing: bearingOf(this.waypoint.x - k.pos.x, this.waypoint.z - k.pos.z), color: '#3be8ff' });
-      if (Math.hypot(this.waypoint.x - k.pos.x, this.waypoint.z - k.pos.z) < 25) { this.waypoint = null; this.hud.toast('', 'WAYPOINT REACHED · 已到達', 'cyan'); }
+      if (Math.hypot(this.waypoint.x - k.pos.x, this.waypoint.z - k.pos.z) < 25) { this.waypoint = null; this.hud.toast('', `WAYPOINT REACHED · ${say('已到達')}`, 'cyan'); }
     }
     this.shards.forEach((s, i) => {
       if (!this.collected.has(i) && Math.hypot(s.x - k.pos.x, s.z - k.pos.z) < 160) mapMarkers.push({ x: s.x, z: s.z, color: '#ff3df2', shape: 'gem' });

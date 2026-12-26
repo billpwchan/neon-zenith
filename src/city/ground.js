@@ -214,7 +214,7 @@ export function createGround(city, tex, lightmap) {
   const _p = new THREE.Vector3();
   const _t = new THREE.Vector3();
   const _size = new THREE.Vector2();
-  let reflScale = 0.5, every = 1, turn = 0;
+  let reflScale = 0.5, every = 1, turn = 0, far = 1400;
 
   return {
     group,
@@ -222,6 +222,7 @@ export function createGround(city, tex, lightmap) {
     mirrorCam,
     uReflOn,
     thrift() { reflScale = 0.33; every = 2; }, // a slow machine: smaller, and every second frame
+    thriftier() { every = 3; far = 150; }, // a slower one: every third, and only the near end of the street
     // the mirror's pipelines are compiled: from now on it is drawn, and it comes up over a second and a half
     shine(late = 0) { shineFrom = performance.now() + late; },
     get shining() { return shineFrom > 0; },
@@ -241,7 +242,7 @@ export function createGround(city, tex, lightmap) {
       _p.copy(mirrorCam.position).add(_t);
       mirrorCam.up.set(0, -1, 0);
       mirrorCam.lookAt(_p);
-      mirrorCam.far = Math.min(camera.far, 1400);
+      mirrorCam.far = Math.min(camera.far, far);
       mirrorCam.updateProjectionMatrix();
       mirrorCam.layers.set(0);
       mirrorCam.updateMatrixWorld();

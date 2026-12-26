@@ -22,7 +22,7 @@ import BROWN from './kit_brown.json';
 import PROC from './kit_proc.json';
 
 const KITS = [{ name: 'brown', meta: BROWN }, { name: 'proc', meta: PROC }];
-const LOD0 = 70; // full detail inside this; the authored low level of detail beyond
+let LOD0 = 70; // full detail inside this; the authored low level of detail beyond
 export const MOVE = 6; // metres the camera travels before the cells are re-listed
 const TURN = Math.cos(THREE.MathUtils.degToRad(7)), SPARE = THREE.MathUtils.degToRad(10); // the same for its turning, and how much wider than the picture the list is
 const NORM = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -158,7 +158,7 @@ export function createFacadeKit(city, kits, facades, lightmap, tex) {
     return true;
   }
 
-  return { group, update, sees, tiers };
+  return { group, update, sees, tiers, thrift() { LOD0 = 20; } };
 }
 
 export function makeBatch(src, material) {
