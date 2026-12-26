@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   positionGeometry, normalGeometry, normalView, vec3, float, mix, smoothstep, step, sin, texture, uniform, exp, normalWorld,
-  floor, fwidth, normalize, color,
+  floor, fwidth, normalize, color, abs, fract,
 } from 'three/tsl';
 import { U } from '../core/shared.js';
 import { own } from '../core/look.js';
@@ -189,9 +189,15 @@ export function createKiteModel(env) {
       const heat = mix(vec3(accent), vec3(0.85, 0.95, 1.0), boost);
       e = e.add(heat.mul(down).mul(boost.mul(5).add(0.25)).mul(sin(fanSpin.mul(3)).mul(0.08).add(0.92)));
     } else if (PAINT.test(name)) {
-      // a cool accent along the underside, the hover field
-      const under = step(normalGeometry.y, -0.6).mul(sin(U.time.mul(3)).mul(0.15).add(0.85));
-      e = e.add(vec3(accent).mul(under.mul(0.35)));
+      // the underside, seen in every climb: two rails of light with ribs between them, a pulse running back along
+      // them, and the glow they throw on a dark pan
+      const p = positionGeometry, ax = abs(p.x), under = step(normalGeometry.y, -0.6);
+      const ends = smoothstep(2.0, 1.75, abs(p.z)), off = abs(ax.sub(0.5));
+      const rail = smoothstep(0.034, 0.018, off).mul(ends);
+      const ribs = smoothstep(0.42, 0.46, abs(fract(p.z.mul(2.6)).sub(0.5))).mul(smoothstep(0.44, 0.4, ax)).mul(ends);
+      const run = sin(p.z.mul(3.2).sub(U.time.mul(boost.mul(14).add(5)))).mul(0.5).add(0.5);
+      const spill = exp(off.mul(-7)).mul(ends).mul(0.11);
+      e = e.add(vec3(accent).mul(under).mul(rail.mul(boost.mul(3).add(1.5)).add(ribs.mul(run.mul(0.5).add(0.12))).add(spill)));
     }
     m.emissiveNode = e;
     return m;

@@ -198,7 +198,7 @@ export class Game {
     this.updateWorldFlags();
     this.updateHud(dt, c);
     this.sound.update(dt, {
-      speed: k.speed, throttle: c.throttle, boost: k.boosting ? 1 : 0, air: k.mode === 'air', alt: k.pos.y, vy: k.vel.y,
+      speed: k.airspeed, throttle: c.throttle, boost: k.boosting ? 1 : 0, air: k.mode === 'air', alt: k.pos.y, vy: k.vel.y,
       inCloud: U.inCloud.value, covered: k.mode === 'ground' && k.pos.y > 0.5, paused: !!overlay,
     });
   }
@@ -344,7 +344,7 @@ export class Game {
       for (const a of [...SKY_ALT.z, ...SKY_ALT.x]) if (Math.abs(k.pos.y - a) < 7) lane = a;
     }
     this.hud.update({
-      speed: k.speed, boost: k.boosting ? 1 : Math.min(1, k.boostHeat || 0), mode: k.mode, lane, district: this.district,
+      speed: k.airspeed, boost: k.boosting ? 1 : Math.min(1, k.boostHeat || 0), mode: k.mode, lane, district: this.district,
       bearing, heading: -bearing / DEG, x: k.pos.x, z: k.pos.z, alt: k.pos.y, groundY: groundAt(this.city, k.pos.x, k.pos.z, k.pos.y), vy: k.vel.y,
       markers, mapMarkers,
     }, dt);

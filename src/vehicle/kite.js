@@ -89,6 +89,11 @@ export class Kite {
     this.syncModel(0);
   }
 
+  // through the air, climb and fall included: what the dial shows and the wind sounds like
+  get airspeed() {
+    return Math.hypot(this.vel.x, this.vel.y, this.vel.z);
+  }
+
   get speed() {
     return Math.hypot(this.vel.x, this.vel.z);
   }

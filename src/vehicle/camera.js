@@ -60,6 +60,7 @@ export class CameraRig {
     this.orbit = 0;
     this.snap = true;
     this.pull = 1; // collision pull-in, eased
+    this.tilt = 0; // how far the view leans into a climb or a dive
     this.fovBase = 60;
     this.shakeScale = 1;
   }
@@ -94,8 +95,8 @@ export class CameraRig {
 
   update(dt) {
     const k = this.kite, cam = this.camera;
-    const sp = k.speed;
     const air = k.mode === 'air';
+    const sp = air ? k.airspeed : k.speed;
     const lag = 1 - Math.exp(-dt * (air ? 3.2 : 4.5));
     let dy = k.yaw - this.yaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -105,6 +106,11 @@ export class CameraRig {
     // vertical follows with a little lag so climbs and drops read on screen; horizontal is locked to the car
     if (this.snap || this.ty === undefined) this.ty = k.pos.y;
     this.ty += (k.pos.y - this.ty) * (1 - Math.exp(-dt * (air ? 5 : 14)));
+    // but never so far behind that a car dropping at fifty metres a second falls out of the picture
+    this.ty = THREE.MathUtils.clamp(this.ty, k.pos.y - 1.6, k.pos.y + 1.6);
+    // in a dive or a climb the camera swings round to look where the car is going, not at the horizon
+    const tiltT = air ? THREE.MathUtils.clamp(Math.atan2(k.vel.y, Math.max(16, k.speed)) * (k.vel.y < 0 ? 0.72 : 0.5), -0.95, 0.5) : 0;
+    this.tilt += (tiltT - this.tilt) * (this.snap ? 1 : 1 - Math.exp(-dt * 3));
     const target = new THREE.Vector3(k.pos.x, this.ty + 0.75, k.pos.z);
     let fovT = this.fovBase + Math.min(24, sp * 0.17) + (k.boosting ? 8 : 0);
 
@@ -117,10 +123,11 @@ export class CameraRig {
     } else {
       const far = this.mode === 'far';
       const distT = (air ? 9.5 + sp * 0.045 : 6.6 + sp * 0.03) * (far ? 1.9 : 1);
-      const hT = (air ? 2.8 - k.vel.y * 0.05 : 1.9) * (far ? 1.7 : 1);
+      const hT = (air ? 2.8 : 1.9) * (far ? 1.7 : 1);
       this.dist += (distT - this.dist) * (1 - Math.exp(-dt * 2));
       this.height += (hT - this.height) * (1 - Math.exp(-dt * 2.5));
-      const want = target.clone().addScaledVector(fwd, -this.dist).add(new THREE.Vector3(0, this.height, 0));
+      const line = fwd.clone().multiplyScalar(Math.cos(this.tilt)).setY(Math.sin(this.tilt));
+      const want = target.clone().addScaledVector(line, -this.dist).add(new THREE.Vector3(0, this.height, 0));
       // keep line of sight to the car
       const t = segmentHit(this.city, target, want);
       const pullT = t < 1 ? Math.max(0.12, t - 0.05) : 1;
@@ -130,7 +137,7 @@ export class CameraRig {
       if (want.y < g) want.y = g;
       clearOfSigns(this.city, want);
       this.pos.copy(want);
-      this.look.copy(target).addScaledVector(fwd, 6).add(new THREE.Vector3(0, air ? 0.2 : 0.55, 0));
+      this.look.copy(target).addScaledVector(line, 6).add(new THREE.Vector3(0, air ? 0.2 : 0.55, 0));
     }
     this.snap = false;
     this.fov += (fovT - this.fov) * (1 - Math.exp(-dt * 3));
