@@ -88,6 +88,11 @@ export class Opening {
     this.pose(0);
   }
 
+  // while the film fades out over it, it is at the film's second, or the street is there twice
+  follow(at) {
+    if (this.on && Math.abs(at - this.t) < 1) this.t += (at - this.t) * 0.3;
+  }
+
   // → true while it flies itself
   update(dt) {
     this.t += dt;

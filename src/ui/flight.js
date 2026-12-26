@@ -9,6 +9,9 @@ export class Flight {
   constructor(film) {
     this.film = film;
     this.v = film?.querySelector('video');
+    // which second is on the screen, and when: currentTime runs ahead of the picture after a jump and while the city is built
+    const shown = (now, m) => { this.shown = { t: m.mediaTime, at: m.expectedDisplayTime }; this.v.requestVideoFrameCallback(shown); };
+    this.v?.requestVideoFrameCallback?.(shown);
     this.v?.addEventListener('timeupdate', () => this.dip());
     this.v?.addEventListener('ended', () => { this.v.currentTime = CALM; this.v.play().catch(() => {}); });
     this.v?.addEventListener('playing', () => this.aboard && this.board());
@@ -39,7 +42,9 @@ export class Flight {
   }
 
   get at() {
-    return this.v?.isConnected ? this.v.currentTime : 0;
+    if (!this.v?.isConnected) return 0;
+    const s = this.shown, since = s ? (performance.now() - s.at) / 1000 : 1;
+    return since < 0.5 ? Math.max(0, s.t + since) : this.v.currentTime;
   }
 
   // how much of the film's height a window wider than the film still shows
@@ -50,6 +55,7 @@ export class Flight {
   // the city is here: the film fades out over it
   leave() {
     this.film?.classList.add('done');
-    setTimeout(() => this.film?.remove(), 1300);
+    this.leaving = true;
+    setTimeout(() => { this.leaving = false; this.film?.remove(); }, 1300);
   }
 }

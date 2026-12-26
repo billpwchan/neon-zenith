@@ -475,6 +475,7 @@ async function boot() {
     // collision would be against where the traffic was a frame ago
     U.time.value = (now - t0) / 1000;
     traffic.update(dt, camera.position, U.time.value, kite);
+    if (flight.leaving && flight.on) opening.follow(flight.at);
     if (fly.enabled) fly.update(dt);
     else game.update(dt);
     lightning.update(dt, camera.position);
